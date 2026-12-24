@@ -153,6 +153,16 @@ body {
   box-shadow: 0 0 0 1px rgba(110, 238, 196, 0.2) inset;
 }
 
+.level-btn.is-vertical {
+  border-color: rgba(176, 152, 255, 0.3);
+}
+
+.level-btn.is-vertical.active {
+  background: rgba(154, 128, 255, 0.2);
+  border-color: rgba(188, 168, 255, 0.78);
+  box-shadow: 0 0 0 1px rgba(188, 168, 255, 0.2) inset;
+}
+
 .level-btn.is-escalation {
   border-color: rgba(247, 179, 91, 0.28);
 }
@@ -168,15 +178,15 @@ body {
   border: 1px solid var(--border);
   background: rgba(11, 24, 38, 0.55);
   color: var(--text-soft);
-  height: 32px;
-  padding: 0 11px;
+  height: 30px;
+  padding: 0 8px;
   border-radius: 999px;
   font-family: inherit;
-  font-size: 0.76rem;
+  font-size: 0.72rem;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   cursor: pointer;
   transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease;
   font-variant-numeric: tabular-nums;
@@ -253,6 +263,11 @@ body {
 .room-pill.is-horizontal {
   background: linear-gradient(135deg, #aefbe0, #4dd7ad);
   color: #062118;
+}
+
+.room-pill.is-vertical {
+  background: linear-gradient(135deg, #d7caff, #9f84ff);
+  color: #190d3a;
 }
 
 .room-pill.is-escalation {

@@ -16,6 +16,7 @@
     {
       id: 1,
       tier: 'horizontal',
+      pushAxis: 'horizontal',
       horizontalOnly: true,
       shortTitle: 'Side Slide',
       title: 'Side Slide',
@@ -42,6 +43,7 @@
     {
       id: 2,
       tier: 'horizontal',
+      pushAxis: 'horizontal',
       horizontalOnly: true,
       shortTitle: 'Crossbar',
       title: 'Crossbar',
@@ -64,6 +66,56 @@
     },
     {
       id: 3,
+      tier: 'vertical',
+      pushAxis: 'vertical',
+      shortTitle: 'Up & Down',
+      title: 'Up & Down',
+      lesson: 'These grooved ice blocks slide up and down only. Push the left block upward and walk around to push the right block downward — do not overshoot.',
+      stuckTip: 'Vertical blocks cannot move left or right. Stop cleanly on each pedestal before hitting a wall or stone.',
+      grid: [
+        '#########',
+        '#...#...#',
+        '#.G...B.#',
+        '#..#.#..#',
+        '#.B...G.#',
+        '#.P.#...#',
+        '#########',
+      ],
+      guides: [
+        { from: [2, 4], to: [2, 2], label: 'Push up' },
+        { from: [6, 2], to: [6, 4], label: 'Push down' },
+      ],
+      calloutCells: [
+        { x: 2, y: 1, label: 'Overshoot trap' },
+        { x: 6, y: 5, label: 'Overshoot trap' },
+      ],
+    },
+    {
+      id: 4,
+      tier: 'vertical',
+      pushAxis: 'vertical',
+      shortTitle: 'Drop Shaft',
+      title: 'Drop Shaft',
+      lesson: 'Three vertical shafts with obstacles between them. Circle around to push each block cleanly up or down.',
+      stuckTip: 'Check above and below each pedestal before committing — overshooting locks the block on that column.',
+      grid: [
+        '##########',
+        '#........#',
+        '#.B..G..G#',
+        '#...#.#..#',
+        '#.P......#',
+        '#.G..B..B#',
+        '#..#..#..#',
+        '##########',
+      ],
+      guides: [],
+      calloutCells: [
+        { x: 2, y: 6, label: 'Dead end' },
+        { x: 5, y: 1, label: 'Dead end' },
+      ],
+    },
+    {
+      id: 5,
       tier: 'training',
       shortTitle: 'First Push',
       title: 'First Push',
@@ -89,7 +141,7 @@
       ],
     },
     {
-      id: 4,
+      id: 6,
       tier: 'training',
       shortTitle: 'Wall Pin',
       title: 'Wall Pin',
@@ -110,7 +162,7 @@
       ],
     },
     {
-      id: 5,
+      id: 7,
       tier: 'training',
       shortTitle: 'Walk Around',
       title: 'Walk Around',
@@ -132,7 +184,7 @@
       ],
     },
     {
-      id: 6,
+      id: 8,
       tier: 'training',
       shortTitle: 'Ice Pair',
       title: 'Ice Pair',
@@ -153,7 +205,7 @@
       ],
     },
     {
-      id: 7,
+      id: 9,
       tier: 'training',
       shortTitle: 'Sanctuary',
       title: 'Quiet Sanctuary',
@@ -172,7 +224,7 @@
       calloutCells: [],
     },
     {
-      id: 8,
+      id: 10,
       tier: 'escalation',
       shortTitle: 'Patrol Gate',
       title: 'Patrol Gate',
@@ -210,7 +262,7 @@
       ],
     },
     {
-      id: 9,
+      id: 11,
       tier: 'escalation',
       shortTitle: 'Twin Rails',
       title: 'Twin Rails',
@@ -260,7 +312,7 @@
       ],
     },
     {
-      id: 10,
+      id: 12,
       tier: 'escalation',
       shortTitle: 'Crossfire',
       title: 'Crossfire',
@@ -316,7 +368,7 @@
       ],
     },
     {
-      id: 11,
+      id: 13,
       tier: 'escalation',
       shortTitle: 'Gauntlet',
       title: 'Glacier Gauntlet',

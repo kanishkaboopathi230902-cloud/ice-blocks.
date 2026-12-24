@@ -30,7 +30,13 @@ def load_levels():
         rows = re.findall(r"'([^']*)'", m_grid.group(1))
         m_time = re.search(r"timeLimit:\s*(\d+)", chunk)
         time_limit = int(m_time.group(1)) if m_time else None
-        horizontal_only = bool(re.search(r"horizontalOnly:\s*true", chunk))
+        m_axis = re.search(r"pushAxis:\s*'([^']+)'", chunk)
+        if m_axis:
+            push_axis = m_axis.group(1)
+        elif re.search(r"horizontalOnly:\s*true", chunk):
+            push_axis = "horizontal"
+        else:
+            push_axis = "all"
 
         # Parse blockers array if present
         blockers = []
@@ -46,7 +52,7 @@ def load_levels():
             "title": m_title.group(1),
             "grid": rows,
             "timeLimit": time_limit,
-            "horizontalOnly": horizontal_only,
+            "pushAxis": push_axis,
             "blockers": blockers,
         })
     return levels
@@ -87,10 +93,15 @@ def parse_level(grid):
 DIRS = [(0, -1), (0, 1), (-1, 0), (1, 0)]
 
 
-def compute_dead_squares(w, h, walls, floors, goals, horizontal_only=False):
+def compute_dead_squares(w, h, walls, floors, goals, push_axis="all"):
     """Reverse-pull BFS from all goals assuming no other boxes.
     Any floor square NOT reached is provably a simple deadlock square."""
-    push_dirs = [(-1, 0), (1, 0)] if horizontal_only else DIRS
+    if push_axis == "horizontal":
+        push_dirs = [(-1, 0), (1, 0)]
+    elif push_axis == "vertical":
+        push_dirs = [(0, -1), (0, 1)]
+    else:
+        push_dirs = DIRS
     alive = set(goals)
     q = collections.deque(goals)
     while q:
@@ -104,15 +115,17 @@ def compute_dead_squares(w, h, walls, floors, goals, horizontal_only=False):
     return floors - alive
 
 
-def detect_deadlocks(boxes, walls, goals, dead_squares, horizontal_only=False):
+def detect_deadlocks(boxes, walls, goals, dead_squares, push_axis="all"):
     """Exact sound deadlock rules matching engine.js."""
     stuck = {}  # box -> reason
 
-    # 1. Dead squares (corners, dead walls, or horizontal dead ends)
+    # 1. Dead squares (corners, dead walls, or single-axis dead ends)
     for b in boxes:
         if b not in goals and b in dead_squares:
-            if horizontal_only:
+            if push_axis == "horizontal":
                 stuck[b] = "horizontal_trap"
+            elif push_axis == "vertical":
+                stuck[b] = "vertical_trap"
             else:
                 x, y = b
                 up = (x, y - 1) in walls
@@ -124,15 +137,17 @@ def detect_deadlocks(boxes, walls, goals, dead_squares, horizontal_only=False):
                 else:
                     stuck[b] = "dead_wall"
 
-    if horizontal_only:
+    if push_axis in ("horizontal", "vertical"):
+        is_h = push_axis == "horizontal"
+        trap = "horizontal_trap" if is_h else "vertical_trap"
         for b in boxes:
             if b in goals:
                 continue
             bx, by = b
-            left_blk = (bx - 1, by) in walls or (bx - 1, by) in boxes
-            right_blk = (bx + 1, by) in walls or (bx + 1, by) in boxes
-            if left_blk and right_blk:
-                stuck[b] = "horizontal_trap"
+            a = (bx - 1, by) if is_h else (bx, by - 1)
+            c = (bx + 1, by) if is_h else (bx, by + 1)
+            if (a in walls or a in boxes) and (c in walls or c in boxes):
+                stuck[b] = trap
         return stuck
 
     # 2. Adjacent pair flush against the same horizontal or vertical wall (wall_pair)
@@ -184,8 +199,8 @@ def solve_and_audit(level):
     assert len(start_boxes) == len(goals), (
         f"Level {level['id']}: {len(start_boxes)} boxes != {len(goals)} goals"
     )
-    horiz = level.get("horizontalOnly", False)
-    dead_squares = compute_dead_squares(w, h, walls, floors, goals, horiz)
+    push_axis = level.get("pushAxis", "all")
+    dead_squares = compute_dead_squares(w, h, walls, floors, goals, push_axis)
 
     # First, BFS for shortest solution (steps), skipping provably deadlocked pushes
     start = (start_player, start_boxes)
@@ -205,13 +220,15 @@ def solve_and_audit(level):
             if np not in floors:
                 continue
             if np in boxes:
-                if horiz and dy != 0:
+                if push_axis == "horizontal" and dy != 0:
+                    continue
+                if push_axis == "vertical" and dx != 0:
                     continue
                 nb = (np[0] + dx, np[1] + dy)
                 if nb not in floors or nb in boxes:
                     continue
                 nboxes = (boxes - {np}) | {nb}
-                dl = detect_deadlocks(nboxes, walls, goals, dead_squares, horiz)
+                dl = detect_deadlocks(nboxes, walls, goals, dead_squares, push_axis)
                 if dl:
                     seen_dl_types.update(dl.values())
                     continue
@@ -226,8 +243,10 @@ def solve_and_audit(level):
                     q.append((np, boxes, steps + 1, pushes))
 
     print(f"\n=== Level {level['id']}: {level['title']} ({w}x{h}) ===")
-    if horiz:
+    if push_axis == "horizontal":
         print("Mode: HORIZONTAL-ONLY ice blocks (left/right pushing)")
+    elif push_axis == "vertical":
+        print("Mode: VERTICAL-ONLY ice blocks (up/down pushing)")
     if level.get("timeLimit"):
         print(f"Time limit: {level['timeLimit']}s, Blockers: {len(level['blockers'])}")
     print(f"Boxes: {len(start_boxes)}, Goals: {len(goals)}, Dead squares: {len(dead_squares)}")
@@ -268,7 +287,7 @@ def solve_and_audit(level):
         cur = visited[cur]
     path.reverse()
     for i, (p, b) in enumerate(path):
-        dl = detect_deadlocks(b, walls, goals, dead_squares, horiz)
+        dl = detect_deadlocks(b, walls, goals, dead_squares, push_axis)
         if dl:
             print(f"  FALSE POSITIVE on winning path step {i}: {dl}")
             return False
@@ -294,7 +313,9 @@ def solve_and_audit(level):
                 if np not in floors:
                     continue
                 if np in boxes:
-                    if horiz and dy != 0:
+                    if push_axis == "horizontal" and dy != 0:
+                        continue
+                    if push_axis == "vertical" and dx != 0:
                         continue
                     nb = (np[0] + dx, np[1] + dy)
                     if nb not in floors or nb in boxes:
@@ -318,7 +339,7 @@ def solve_and_audit(level):
                         rq.append(prev)
             false_pos = 0
             for st in all_states:
-                dl = detect_deadlocks(st[1], walls, goals, dead_squares, horiz)
+                dl = detect_deadlocks(st[1], walls, goals, dead_squares, push_axis)
                 seen_dl_types.update(dl.values())
                 if dl and st in can_win:
                     false_pos += 1

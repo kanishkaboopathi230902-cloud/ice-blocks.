@@ -35,7 +35,29 @@
       badge: 'Row Lock',
       message: 'This horizontal block cannot reach any pedestal left or right from here. Press Z to undo.',
     },
+    vertical_trap: {
+      badge: 'Column Lock',
+      message: 'This vertical block cannot reach any pedestal up or down from here. Press Z to undo.',
+    },
   };
+
+  function getPushAxis(def) {
+    if (def.pushAxis === 'horizontal' || def.pushAxis === 'vertical') return def.pushAxis;
+    if (def.horizontalOnly) return 'horizontal';
+    return 'all';
+  }
+
+  function getAxisDirs(pushAxis) {
+    if (pushAxis === 'horizontal') return DIRS.filter((d) => d.dy === 0);
+    if (pushAxis === 'vertical') return DIRS.filter((d) => d.dx === 0);
+    return DIRS;
+  }
+
+  function isAxisAllowed(pushAxis, dx, dy) {
+    if (pushAxis === 'horizontal') return dy === 0;
+    if (pushAxis === 'vertical') return dx === 0;
+    return true;
+  }
 
   function key(x, y) {
     return `${x},${y}`;
@@ -84,12 +106,17 @@
       }
     }
 
-    const horizontalOnly = Boolean(levelDef.horizontalOnly);
-    const deadSquares = computeDeadSquares(floors, goals, horizontalOnly);
+    const pushAxis = getPushAxis(levelDef);
+    const horizontalOnly = pushAxis === 'horizontal';
+    const deadSquares = computeDeadSquares(floors, goals, pushAxis);
     const deadReasons = new Map();
     for (const dk of deadSquares) {
-      if (horizontalOnly) {
+      if (pushAxis === 'horizontal') {
         deadReasons.set(dk, 'horizontal_trap');
+        continue;
+      }
+      if (pushAxis === 'vertical') {
+        deadReasons.set(dk, 'vertical_trap');
         continue;
       }
       const { x, y } = parseKey(dk);
@@ -102,6 +129,7 @@
 
     return {
       def: levelDef,
+      pushAxis,
       horizontalOnly,
       width,
       height,
@@ -118,10 +146,10 @@
   /**
    * Reverse-pull BFS from every target pedestal assuming no other boxes exist.
    * Any floor tile NOT reached can NEVER hold a box that reaches a pedestal.
-   * When horizontalOnly is true, only left/right reverse pulls are allowed.
+   * Respects pushAxis ('horizontal', 'vertical', or 'all').
    */
-  function computeDeadSquares(floors, goals, horizontalOnly = false) {
-    const pushDirs = horizontalOnly ? DIRS.filter((d) => d.dy === 0) : DIRS;
+  function computeDeadSquares(floors, goals, pushAxis = 'all') {
+    const pushDirs = getAxisDirs(pushAxis);
     const alive = new Set();
     const queue = [];
     for (const gk of goals) {
@@ -158,27 +186,33 @@
     // boxId -> reason string
     const stuck = new Map();
 
-    // 1. Simple dead squares (corner, bare dead wall, or horizontal dead end)
+    // 1. Simple dead squares (corner, bare dead wall, or single-axis dead end)
     for (const b of boxes) {
       const k = key(b.x, b.y);
       if (!level.goals.has(k) && level.deadSquares.has(k)) {
-        stuck.set(b.id, level.deadReasons.get(k) || (level.horizontalOnly ? 'horizontal_trap' : 'corner'));
+        const fallback =
+          level.pushAxis === 'horizontal'
+            ? 'horizontal_trap'
+            : level.pushAxis === 'vertical'
+              ? 'vertical_trap'
+              : 'corner';
+        stuck.set(b.id, level.deadReasons.get(k) || fallback);
       }
     }
 
-    // 1b. In horizontal-only mode, two adjacent non-goal boxes pressed against each other
-    //     on the same row with NO goal reachable horizontally outside each other are locked.
-    if (level.horizontalOnly) {
+    // 1b. Single-axis mode: a non-goal block pinned on both ends along its axis is locked.
+    if (level.pushAxis === 'horizontal' || level.pushAxis === 'vertical') {
+      const isH = level.pushAxis === 'horizontal';
+      const trapKey = isH ? 'horizontal_trap' : 'vertical_trap';
       for (const b of boxes) {
         const bk = key(b.x, b.y);
         if (level.goals.has(bk)) continue;
-        // Check if blocked on both left & right by wall or another box (if so, unpushable!)
-        const leftWall = level.walls.has(key(b.x - 1, b.y));
-        const rightWall = level.walls.has(key(b.x + 1, b.y));
-        const leftBox = boxMap.has(key(b.x - 1, b.y));
-        const rightBox = boxMap.has(key(b.x + 1, b.y));
-        if ((leftWall || leftBox) && (rightWall || rightBox)) {
-          stuck.set(b.id, 'horizontal_trap');
+        const aKey = isH ? key(b.x - 1, b.y) : key(b.x, b.y - 1);
+        const bKey = isH ? key(b.x + 1, b.y) : key(b.x, b.y + 1);
+        const aBlocked = level.walls.has(aKey) || boxMap.has(aKey);
+        const bBlocked = level.walls.has(bKey) || boxMap.has(bKey);
+        if (aBlocked && bBlocked) {
+          stuck.set(b.id, trapKey);
         }
       }
       return stuck;
@@ -371,7 +405,7 @@
     let pushedBox = null;
 
     if (boxIdx !== -1) {
-      if (level.horizontalOnly && dy !== 0) {
+      if (!isAxisAllowed(level.pushAxis, dx, dy)) {
         state.lastEvent = { type: 'bump', dx, dy, boxId: state.boxes[boxIdx].id, axisLocked: true };
         return { moved: false, reason: 'axis_locked' };
       }
@@ -562,8 +596,8 @@
 
   function getPrimaryDeadlock(state) {
     if (state.stuck.size === 0) return null;
-    // Prefer wall_pair / cluster / horizontal_trap / corner in priority so teaching message is specific
-    const priority = ['wall_pair', 'cluster', 'horizontal_trap', 'corner', 'dead_wall'];
+    // Prefer specific teaching messages
+    const priority = ['wall_pair', 'cluster', 'horizontal_trap', 'vertical_trap', 'corner', 'dead_wall'];
     const reasons = Array.from(state.stuck.values());
     for (const p of priority) {
       if (reasons.includes(p)) {
@@ -579,7 +613,7 @@
    * (purely local physical affordance, used for subtle hover/guide cues).
    */
   function getOpenPushDirections(state, box) {
-    const pushDirs = state.level.horizontalOnly ? DIRS.filter((d) => d.dy === 0) : DIRS;
+    const pushDirs = getAxisDirs(state.level.pushAxis);
     const dirs = [];
     for (const d of pushDirs) {
       const standK = key(box.x - d.dx, box.y - d.dy);
@@ -605,7 +639,7 @@
     if (boxIdx === -1) return null;
 
     const box = state.boxes[boxIdx];
-    if (level.horizontalOnly && dy !== 0) {
+    if (!isAxisAllowed(level.pushAxis, dx, dy)) {
       return { boxId: box.id, toX: nx + dx, toY: ny + dy, blocked: true, axisLocked: true, landsOnGoal: false, wouldDeadlock: false, deadlockReason: null };
     }
     const tx = nx + dx;

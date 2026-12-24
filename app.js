@@ -109,10 +109,12 @@
       btn.type = 'button';
       const isEsc = lvl.tier === 'escalation';
       const isHoriz = lvl.tier === 'horizontal';
+      const isVert = lvl.tier === 'vertical';
       btn.className =
         'level-btn' +
         (isEsc ? ' is-escalation' : '') +
         (isHoriz ? ' is-horizontal' : '') +
+        (isVert ? ' is-vertical' : '') +
         (idx === app.levelIndex ? ' active' : '');
       btn.dataset.index = String(idx);
       const num = String(lvl.id).padStart(2, '0');
@@ -152,9 +154,11 @@
 
     const isEsc = lvlDef.tier === 'escalation';
     const isHoriz = lvlDef.tier === 'horizontal';
+    const isVert = lvlDef.tier === 'vertical';
     dom.roomPill.textContent = String(lvlDef.id).padStart(2, '0');
     dom.roomPill.classList.toggle('is-escalation', isEsc);
     dom.roomPill.classList.toggle('is-horizontal', isHoriz);
+    dom.roomPill.classList.toggle('is-vertical', isVert);
     dom.roomTitle.textContent = lvlDef.title;
     dom.roomLesson.textContent = lvlDef.lesson;
     dom.legendBlocker.hidden = app.state.blockers.length === 0;
@@ -236,7 +240,9 @@
           app.noticeTimer = 1.8;
           updateHUD();
         } else if (res.reason === 'axis_locked') {
-          app.noticeText = 'This ice block only slides left and right — walk around to push sideways.';
+          app.noticeText = app.state.level.pushAxis === 'vertical'
+            ? 'This ice block only slides up and down — walk around to push vertically.'
+            : 'This ice block only slides left and right — walk around to push sideways.';
           app.noticeTimer = 2.1;
           updateHUD();
         }
@@ -817,26 +823,35 @@
       ctx.strokeStyle = `rgba(255, 118, 102, ${halo})`;
       ctx.lineWidth = 2.4;
       ctx.stroke();
-    } else if (app.state.level.horizontalOnly) {
-      // Engraved left-right chevrons showing horizontal-only movement
+    } else if (app.state.level.pushAxis === 'horizontal' || app.state.level.pushAxis === 'vertical') {
+      // Engraved directional chevrons showing single-axis movement
+      const isH = app.state.level.pushAxis === 'horizontal';
       const arrowSpan = t * 0.16;
       const tip = t * 0.085;
-      ctx.strokeStyle = 'rgba(18, 92, 134, 0.78)';
+      ctx.strokeStyle = isH ? 'rgba(18, 92, 134, 0.78)' : 'rgba(66, 52, 136, 0.78)';
       ctx.lineWidth = Math.max(2, t * 0.042);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      // Shaft
       ctx.beginPath();
-      ctx.moveTo(cx - arrowSpan + 1, cy);
-      ctx.lineTo(cx + arrowSpan - 1, cy);
-      // Left head
-      ctx.moveTo(cx - arrowSpan + tip, cy - tip * 0.75);
-      ctx.lineTo(cx - arrowSpan, cy);
-      ctx.lineTo(cx - arrowSpan + tip, cy + tip * 0.75);
-      // Right head
-      ctx.moveTo(cx + arrowSpan - tip, cy - tip * 0.75);
-      ctx.lineTo(cx + arrowSpan, cy);
-      ctx.lineTo(cx + arrowSpan - tip, cy + tip * 0.75);
+      if (isH) {
+        ctx.moveTo(cx - arrowSpan + 1, cy);
+        ctx.lineTo(cx + arrowSpan - 1, cy);
+        ctx.moveTo(cx - arrowSpan + tip, cy - tip * 0.75);
+        ctx.lineTo(cx - arrowSpan, cy);
+        ctx.lineTo(cx - arrowSpan + tip, cy + tip * 0.75);
+        ctx.moveTo(cx + arrowSpan - tip, cy - tip * 0.75);
+        ctx.lineTo(cx + arrowSpan, cy);
+        ctx.lineTo(cx + arrowSpan - tip, cy + tip * 0.75);
+      } else {
+        ctx.moveTo(cx, cy - arrowSpan + 1);
+        ctx.lineTo(cx, cy + arrowSpan - 1);
+        ctx.moveTo(cx - tip * 0.75, cy - arrowSpan + tip);
+        ctx.lineTo(cx, cy - arrowSpan);
+        ctx.lineTo(cx + tip * 0.75, cy - arrowSpan + tip);
+        ctx.moveTo(cx - tip * 0.75, cy + arrowSpan - tip);
+        ctx.lineTo(cx, cy + arrowSpan);
+        ctx.lineTo(cx + tip * 0.75, cy + arrowSpan - tip);
+      }
       ctx.stroke();
     }
 
@@ -1001,38 +1016,68 @@
     }
   }
 
-  function drawHorizontalGrooves(t) {
-    if (!app.state.level.horizontalOnly) return;
+  function drawAxisGrooves(t) {
+    const axis = app.state.level.pushAxis;
+    if (axis !== 'horizontal' && axis !== 'vertical') return;
     const { level } = app.state;
     ctx.save();
-    ctx.strokeStyle = 'rgba(32, 128, 174, 0.18)';
+    ctx.strokeStyle = axis === 'horizontal' ? 'rgba(32, 128, 174, 0.18)' : 'rgba(92, 72, 174, 0.18)';
     ctx.lineWidth = Math.max(2, t * 0.055);
     ctx.lineCap = 'round';
-    for (let y = 0; y < level.height; y++) {
-      // Only etch grooves along rows that hold a target pedestal
-      let hasGoal = false;
-      for (let x = 0; x < level.width; x++) {
-        if (level.goals.has(Engine.key(x, y))) {
-          hasGoal = true;
-          break;
+
+    if (axis === 'horizontal') {
+      for (let y = 0; y < level.height; y++) {
+        let hasGoal = false;
+        for (let x = 0; x < level.width; x++) {
+          if (level.goals.has(Engine.key(x, y))) {
+            hasGoal = true;
+            break;
+          }
+        }
+        if (!hasGoal) continue;
+        for (let x = 0; x < level.width; x++) {
+          const k = Engine.key(x, y);
+          if (!level.floors.has(k) || level.deadSquares.has(k)) continue;
+          const py = app.originY + (y + 0.5) * t;
+          const leftConn = level.floors.has(Engine.key(x - 1, y)) && !level.deadSquares.has(Engine.key(x - 1, y));
+          const rightConn = level.floors.has(Engine.key(x + 1, y)) && !level.deadSquares.has(Engine.key(x + 1, y));
+          if (!leftConn && !rightConn) continue;
+          const sx = app.originX + (leftConn ? x : x + 0.25) * t;
+          const ex = app.originX + (rightConn ? x + 1 : x + 0.75) * t;
+          ctx.beginPath();
+          ctx.moveTo(sx, py - t * 0.12);
+          ctx.lineTo(ex, py - t * 0.12);
+          ctx.moveTo(sx, py + t * 0.12);
+          ctx.lineTo(ex, py + t * 0.12);
+          ctx.stroke();
         }
       }
-      if (!hasGoal) continue;
+    } else {
       for (let x = 0; x < level.width; x++) {
-        const k = Engine.key(x, y);
-        if (!level.floors.has(k) || level.deadSquares.has(k)) continue;
-        const py = app.originY + (y + 0.5) * t;
-        const leftConnected = level.floors.has(Engine.key(x - 1, y)) && !level.deadSquares.has(Engine.key(x - 1, y));
-        const rightConnected = level.floors.has(Engine.key(x + 1, y)) && !level.deadSquares.has(Engine.key(x + 1, y));
-        if (!leftConnected && !rightConnected) continue;
-        const sx = app.originX + (leftConnected ? x : x + 0.25) * t;
-        const ex = app.originX + (rightConnected ? x + 1 : x + 0.75) * t;
-        ctx.beginPath();
-        ctx.moveTo(sx, py - t * 0.12);
-        ctx.lineTo(ex, py - t * 0.12);
-        ctx.moveTo(sx, py + t * 0.12);
-        ctx.lineTo(ex, py + t * 0.12);
-        ctx.stroke();
+        let hasGoal = false;
+        for (let y = 0; y < level.height; y++) {
+          if (level.goals.has(Engine.key(x, y))) {
+            hasGoal = true;
+            break;
+          }
+        }
+        if (!hasGoal) continue;
+        for (let y = 0; y < level.height; y++) {
+          const k = Engine.key(x, y);
+          if (!level.floors.has(k) || level.deadSquares.has(k)) continue;
+          const px = app.originX + (x + 0.5) * t;
+          const upConn = level.floors.has(Engine.key(x, y - 1)) && !level.deadSquares.has(Engine.key(x, y - 1));
+          const downConn = level.floors.has(Engine.key(x, y + 1)) && !level.deadSquares.has(Engine.key(x, y + 1));
+          if (!upConn && !downConn) continue;
+          const sy = app.originY + (upConn ? y : y + 0.25) * t;
+          const ey = app.originY + (downConn ? y + 1 : y + 0.75) * t;
+          ctx.beginPath();
+          ctx.moveTo(px - t * 0.12, sy);
+          ctx.lineTo(px - t * 0.12, ey);
+          ctx.moveTo(px + t * 0.12, sy);
+          ctx.lineTo(px + t * 0.12, ey);
+          ctx.stroke();
+        }
       }
     }
     ctx.restore();
@@ -1252,7 +1297,7 @@
       }
     }
 
-    drawHorizontalGrooves(t);
+    drawAxisGrooves(t);
     drawBlockerTracks(t);
     drawGuides(t);
     drawPushPreviews(t);
