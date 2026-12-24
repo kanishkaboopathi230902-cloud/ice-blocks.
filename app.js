@@ -110,11 +110,15 @@
       const isEsc = lvl.tier === 'escalation';
       const isHoriz = lvl.tier === 'horizontal';
       const isVert = lvl.tier === 'vertical';
+      const isTight = lvl.tier === 'tight';
+      const isGates = lvl.tier === 'gates';
       btn.className =
         'level-btn' +
         (isEsc ? ' is-escalation' : '') +
         (isHoriz ? ' is-horizontal' : '') +
         (isVert ? ' is-vertical' : '') +
+        (isTight ? ' is-tight' : '') +
+        (isGates ? ' is-gates' : '') +
         (idx === app.levelIndex ? ' active' : '');
       btn.dataset.index = String(idx);
       const num = String(lvl.id).padStart(2, '0');
@@ -258,6 +262,9 @@
       if (res.pushedBox.landedOnGoal) {
         spawnParticles(res.pushedBox.toX, res.pushedBox.toY, 'goal');
         sound.playGoal();
+      } else if (res.pushedBox.landedOnWrongGoal && !res.newDeadlock) {
+        spawnParticles(res.pushedBox.toX, res.pushedBox.toY, 'deadlock');
+        sound.playDeadlock();
       } else {
         sound.playPush();
       }
@@ -419,6 +426,11 @@
       dom.statusBanner.classList.add('is-stuck');
       dom.statusBadge.textContent = dl.badge;
       dom.statusText.textContent = dl.message;
+      dom.btnBannerUndo.hidden = app.state.history.length === 0;
+    } else if (app.state.wrongZoneCount > 0) {
+      dom.statusBanner.classList.add('is-stuck');
+      dom.statusBadge.textContent = 'Wrong Zone';
+      dom.statusText.textContent = 'A block rests on another block’s target zone — push it to its matching shape or press Z.';
       dom.btnBannerUndo.hidden = app.state.history.length === 0;
     } else if (app.noticeText && app.noticeTimer > 0) {
       dom.statusBadge.textContent = 'Hold';
@@ -593,17 +605,92 @@
     }
   }
 
-  function drawPedestal(x, y, t, occupied) {
+  const ZONE_PALETTE = {
+    cyan: {
+      shape: 'circle',
+      topA: '#e8fbff',
+      topB: '#6ed5f7',
+      topC: '#249ad1',
+      skirt: '#18709c',
+      emblem: '#0b4766',
+      ring: 'rgba(36, 166, 224, 0.92)',
+      fill: 'rgba(36, 166, 224, 0.17)',
+      glow: 'rgba(72, 202, 250, ',
+    },
+    amber: {
+      shape: 'diamond',
+      topA: '#fff8e2',
+      topB: '#ffd076',
+      topC: '#e8982c',
+      skirt: '#b86b14',
+      emblem: '#663604',
+      ring: 'rgba(232, 152, 44, 0.94)',
+      fill: 'rgba(247, 179, 91, 0.2)',
+      glow: 'rgba(247, 179, 91, ',
+    },
+    violet: {
+      shape: 'triangle',
+      topA: '#f5eeff',
+      topB: '#c9a6ff',
+      topC: '#8b63e8',
+      skirt: '#5e3db5',
+      emblem: '#341c72',
+      ring: 'rgba(139, 99, 232, 0.92)',
+      fill: 'rgba(148, 112, 238, 0.19)',
+      glow: 'rgba(166, 134, 248, ',
+    },
+  };
+
+  function drawZoneShape(cx, cy, r, shape, fill, stroke, lineWidth) {
+    ctx.save();
+    ctx.beginPath();
+    if (shape === 'circle') {
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    } else if (shape === 'diamond') {
+      ctx.moveTo(cx, cy - r * 1.12);
+      ctx.lineTo(cx + r * 1.12, cy);
+      ctx.lineTo(cx, cy + r * 1.12);
+      ctx.lineTo(cx - r * 1.12, cy);
+      ctx.closePath();
+    } else {
+      ctx.moveTo(cx, cy - r * 1.08);
+      ctx.lineTo(cx + r * 1.08, cy + r * 0.88);
+      ctx.lineTo(cx - r * 1.08, cy + r * 0.88);
+      ctx.closePath();
+    }
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = lineWidth || 2;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawPedestal(x, y, t, occupied, zoneName, matched) {
     const cx = x + t / 2;
     const cy = y + t / 2;
     const pulse = 0.5 + 0.5 * Math.sin(app.time * 3.1);
+    const zPal = zoneName ? ZONE_PALETTE[zoneName] : null;
+    const isGood = occupied && matched;
+    const isMismatch = occupied && !matched;
 
     // Outer recessed aura
-    const glowR = t * (occupied ? 0.44 : 0.36 + pulse * 0.05);
+    const glowR = t * (isGood ? 0.44 : 0.36 + pulse * 0.05);
     const glow = ctx.createRadialGradient(cx, cy, t * 0.08, cx, cy, glowR);
-    if (occupied) {
-      glow.addColorStop(0, 'rgba(82, 229, 180, 0.42)');
+    if (isGood) {
+      glow.addColorStop(0, 'rgba(82, 229, 180, 0.44)');
       glow.addColorStop(1, 'rgba(82, 229, 180, 0)');
+    } else if (isMismatch) {
+      glow.addColorStop(0, `rgba(255, 136, 72, ${0.32 + pulse * 0.16})`);
+      glow.addColorStop(1, 'rgba(255, 136, 72, 0)');
+    } else if (zPal) {
+      glow.addColorStop(0, `${zPal.glow}${0.28 + pulse * 0.14})`);
+      glow.addColorStop(1, `${zPal.glow}0)`);
     } else {
       glow.addColorStop(0, `rgba(247, 179, 91, ${0.28 + pulse * 0.14})`);
       glow.addColorStop(1, 'rgba(247, 179, 91, 0)');
@@ -614,26 +701,42 @@
     ctx.fill();
 
     // Recessed octagonal target ring
-    const pad = t * 0.17;
+    const pad = t * 0.15;
     roundedRectPath(x + pad, y + pad, t - pad * 2, t - pad * 2, t * 0.22);
-    ctx.fillStyle = occupied ? 'rgba(26, 108, 86, 0.22)' : 'rgba(130, 80, 22, 0.14)';
+    ctx.fillStyle = isGood
+      ? 'rgba(26, 108, 86, 0.24)'
+      : isMismatch
+        ? 'rgba(218, 92, 32, 0.2)'
+        : zPal
+          ? zPal.fill
+          : 'rgba(130, 80, 22, 0.14)';
     ctx.fill();
-    ctx.strokeStyle = occupied ? 'rgba(40, 196, 146, 0.85)' : 'rgba(222, 138, 38, 0.85)';
-    ctx.lineWidth = Math.max(2, t * 0.04);
+    ctx.strokeStyle = isGood
+      ? 'rgba(40, 196, 146, 0.9)'
+      : isMismatch
+        ? 'rgba(240, 114, 48, 0.95)'
+        : zPal
+          ? zPal.ring
+          : 'rgba(222, 138, 38, 0.85)';
+    ctx.lineWidth = Math.max(2, t * 0.044);
     ctx.stroke();
 
-    // Inner diamond emblem
+    // Inner emblem (shape-coded for colorblind clarity!)
     if (!occupied) {
-      const dr = t * 0.13;
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(Math.PI / 4);
-      ctx.strokeStyle = `rgba(222, 138, 38, ${0.62 + pulse * 0.3})`;
-      ctx.lineWidth = Math.max(1.5, t * 0.032);
-      ctx.strokeRect(-dr, -dr, dr * 2, dr * 2);
-      ctx.fillStyle = 'rgba(247, 179, 91, 0.28)';
-      ctx.fillRect(-dr, -dr, dr * 2, dr * 2);
-      ctx.restore();
+      if (zPal) {
+        drawZoneShape(cx, cy, t * 0.145, zPal.shape, zPal.fill, zPal.ring, Math.max(1.8, t * 0.036));
+      } else {
+        const dr = t * 0.13;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(Math.PI / 4);
+        ctx.strokeStyle = `rgba(222, 138, 38, ${0.62 + pulse * 0.3})`;
+        ctx.lineWidth = Math.max(1.5, t * 0.032);
+        ctx.strokeRect(-dr, -dr, dr * 2, dr * 2);
+        ctx.fillStyle = 'rgba(247, 179, 91, 0.28)';
+        ctx.fillRect(-dr, -dr, dr * 2, dr * 2);
+        ctx.restore();
+      }
     }
   }
 
@@ -691,8 +794,10 @@
   }
 
   function drawIceBlock(box, vx, vy, t, pulse) {
-    const onGoal = app.state.level.goals.has(Engine.key(box.x, box.y));
+    const onGoal = Engine.isGoalMatch(app.state.level, box);
+    const onWrongZone = Engine.isWrongZone(app.state.level, box);
     const stuckReason = app.state.stuck.get(box.id) || null;
+    const zPal = box.zone ? ZONE_PALETTE[box.zone] : null;
 
     const px = app.originX + vx * t;
     const py = app.originY + vy * t;
@@ -721,6 +826,8 @@
       ctx.fillStyle = '#c85c4f';
     } else if (onGoal) {
       ctx.fillStyle = '#1f9e76';
+    } else if (zPal) {
+      ctx.fillStyle = zPal.skirt;
     } else {
       ctx.fillStyle = '#2d93c4';
     }
@@ -736,6 +843,10 @@
       bodyGrad.addColorStop(0, '#e6fff5');
       bodyGrad.addColorStop(0.45, '#7deecb');
       bodyGrad.addColorStop(1, '#2dbf92');
+    } else if (zPal) {
+      bodyGrad.addColorStop(0, zPal.topA);
+      bodyGrad.addColorStop(0.45, zPal.topB);
+      bodyGrad.addColorStop(1, zPal.topC);
     } else {
       bodyGrad.addColorStop(0, '#f2fcff');
       bodyGrad.addColorStop(0.42, '#9ce8ff');
@@ -853,6 +964,17 @@
         ctx.lineTo(cx + tip * 0.75, cy + arrowSpan - tip);
       }
       ctx.stroke();
+    } else if (zPal) {
+      drawZoneShape(cx, cy, t * 0.13, zPal.shape, zPal.emblem, 'rgba(255,255,255,0.6)', 1.4);
+      if (onWrongZone) {
+        const halo = 0.5 + 0.4 * Math.sin(app.time * 5.2);
+        roundedRectPath(bx - 3, by - 3, w + 6, h - skirtH * 0.4 + 6, r + 3);
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = `rgba(255, 138, 66, ${halo})`;
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
     }
 
     ctx.restore();
@@ -1001,6 +1123,26 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('!', cx, cy + 0.5);
+      } else if (preview.landsOnWrongGoal) {
+        ctx.fillStyle = `rgba(247, 148, 52, ${0.14 + pulse * 0.1})`;
+        ctx.fill();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = `rgba(235, 118, 38, ${0.76 + pulse * 0.22})`;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const cx = tx + t / 2;
+        const cy = ty + t / 2;
+        ctx.fillStyle = 'rgba(202, 92, 18, 0.9)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(7, t * 0.13), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff8ef';
+        ctx.font = `800 ${Math.max(9, Math.round(t * 0.16))}px "Inter", "Segoe UI", system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('?', cx, cy + 0.5);
       } else if (preview.landsOnGoal) {
         ctx.fillStyle = `rgba(54, 212, 160, ${0.12 + pulse * 0.1})`;
         ctx.fill();
@@ -1195,7 +1337,7 @@
       ctx.stroke();
 
       ctx.setLineDash([4, 5]);
-      ctx.strokeStyle = 'rgba(255, 174, 128, 0.42)';
+      ctx.strokeStyle = blk.kind === 'gate' ? 'rgba(130, 212, 245, 0.5)' : 'rgba(255, 174, 128, 0.42)';
       ctx.lineWidth = 1.6;
       ctx.stroke();
       ctx.setLineDash([]);
@@ -1204,7 +1346,7 @@
       for (const end of [path[0], path[path.length - 1]]) {
         const ex = app.originX + (end.x + 0.5) * t;
         const ey = app.originY + (end.y + 0.5) * t;
-        ctx.fillStyle = 'rgba(148, 52, 44, 0.52)';
+        ctx.fillStyle = blk.kind === 'gate' ? 'rgba(42, 112, 152, 0.58)' : 'rgba(148, 52, 44, 0.52)';
         ctx.beginPath();
         ctx.arc(ex, ey, Math.max(3.2, t * 0.068), 0, Math.PI * 2);
         ctx.fill();
@@ -1217,9 +1359,13 @@
         const ny = app.originY + blk.nextY * t;
         const pad = t * 0.15;
         roundedRectPath(nx + pad, ny + pad, t - pad * 2, t - pad * 2, Math.max(5, t * 0.15));
-        ctx.fillStyle = `rgba(244, 102, 72, ${0.08 + strength * 0.18})`;
+        ctx.fillStyle = blk.kind === 'gate'
+          ? `rgba(76, 178, 224, ${0.08 + strength * 0.16})`
+          : `rgba(244, 102, 72, ${0.08 + strength * 0.18})`;
         ctx.fill();
-        ctx.strokeStyle = `rgba(255, 138, 92, ${0.35 + strength * 0.55})`;
+        ctx.strokeStyle = blk.kind === 'gate'
+          ? `rgba(112, 210, 248, ${0.35 + strength * 0.5})`
+          : `rgba(255, 138, 92, ${0.35 + strength * 0.55})`;
         ctx.lineWidth = 2;
         ctx.stroke();
       }
@@ -1228,48 +1374,55 @@
   }
 
   function drawBlocker(blk, vx, vy, t, pulse) {
+    const isGate = blk.kind === 'gate';
     const px = app.originX + vx * t;
     const py = app.originY + vy * t;
     const scale = 1 + pulse * 0.06;
-    const pad = t * 0.12;
+    const pad = t * (isGate ? 0.1 : 0.12);
     const w = (t - pad * 2) * scale;
     const h = (t - pad * 2) * scale;
     const bx = px + (t - w) / 2;
     const by = py + (t - h) / 2 - t * 0.02;
-    const r = Math.max(7, t * 0.19);
+    const r = Math.max(isGate ? 6 : 7, t * (isGate ? 0.14 : 0.19));
     const dx = Math.sign(blk.nextX - blk.x);
     const dy = Math.sign(blk.nextY - blk.y);
 
     ctx.save();
     // Ground shadow
-    ctx.fillStyle = 'rgba(20, 8, 8, 0.36)';
+    ctx.fillStyle = isGate ? 'rgba(12, 28, 44, 0.34)' : 'rgba(20, 8, 8, 0.36)';
     roundedRectPath(bx + 2, by + t * 0.08, w, h, r);
     ctx.fill();
 
-    // Armored obsidian-crimson base skirt
+    // Brushed steel-cyan sliding gate vs. armored obsidian-crimson sentinel
     const bodyGrad = ctx.createLinearGradient(bx, by, bx + w, by + h);
-    bodyGrad.addColorStop(0, '#5a3137');
-    bodyGrad.addColorStop(0.5, '#3b1e26');
-    bodyGrad.addColorStop(1, '#241117');
+    if (isGate) {
+      bodyGrad.addColorStop(0, '#5f7c94');
+      bodyGrad.addColorStop(0.5, '#3b5369');
+      bodyGrad.addColorStop(1, '#25384a');
+    } else {
+      bodyGrad.addColorStop(0, '#5a3137');
+      bodyGrad.addColorStop(0.5, '#3b1e26');
+      bodyGrad.addColorStop(1, '#241117');
+    }
     roundedRectPath(bx, by, w, h, r);
     ctx.fillStyle = bodyGrad;
     ctx.fill();
-    ctx.strokeStyle = '#ff986c';
+    ctx.strokeStyle = isGate ? '#9be0ff' : '#ff986c';
     ctx.lineWidth = Math.max(1.8, t * 0.036);
     ctx.stroke();
 
-    // Inner metal plate
+    // Inner plate
     const inset = w * 0.16;
     roundedRectPath(bx + inset, by + inset, w - inset * 2, h - inset * 2, Math.max(4, r * 0.55));
-    ctx.fillStyle = '#4c262e';
+    ctx.fillStyle = isGate ? '#2f4659' : '#4c262e';
     ctx.fill();
 
     // Glowing directional visor arrow showing exact direction of travel
     const cx = bx + w / 2;
     const cy = by + h / 2;
     const sz = t * 0.16;
-    ctx.fillStyle = '#ffbc72';
-    ctx.shadowColor = 'rgba(255, 130, 68, 0.85)';
+    ctx.fillStyle = isGate ? '#b5ecff' : '#ffbc72';
+    ctx.shadowColor = isGate ? 'rgba(92, 204, 248, 0.78)' : 'rgba(255, 130, 68, 0.85)';
     ctx.shadowBlur = 8;
     ctx.beginPath();
     if (dx !== 0 || dy !== 0) {
@@ -1323,8 +1476,10 @@
             drawDangerHatch(px, py, t, level.deadReasons.get(k), app.showDangerZones);
           }
           if (level.goals.has(k)) {
-            const occupied = app.state.boxes.some((b) => b.x === x && b.y === y);
-            drawPedestal(px, py, t, occupied);
+            const boxOn = app.state.boxes.find((b) => b.x === x && b.y === y);
+            const zoneName = level.hasZones ? level.goalZones.get(k) || null : null;
+            const matched = boxOn ? Engine.isGoalMatch(level, boxOn) : false;
+            drawPedestal(px, py, t, Boolean(boxOn), zoneName, matched);
           }
         }
       }

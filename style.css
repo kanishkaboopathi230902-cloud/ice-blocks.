@@ -170,6 +170,19 @@ body {
   box-shadow: 0 0 0 1px rgba(188, 168, 255, 0.2) inset;
 }
 
+.level-btn.is-tight {
+  border-color: rgba(126, 212, 232, 0.28);
+}
+
+.level-btn.is-gates {
+  border-color: rgba(140, 224, 255, 0.36);
+}
+
+.level-btn.is-gates.active {
+  background: rgba(76, 188, 232, 0.22);
+  border-color: rgba(154, 232, 255, 0.82);
+}
+
 .level-btn.is-escalation {
   border-color: rgba(247, 179, 91, 0.28);
 }

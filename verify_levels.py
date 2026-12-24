@@ -47,6 +47,17 @@ def load_levels():
                 pts = [(int(x), int(y)) for x, y in re.findall(r"x:\s*(\d+),\s*y:\s*(\d+)", path_body)]
                 blockers.append({"id": bid, "path": pts, "startIndex": int(start_idx)})
 
+        # Parse optional zones dict: { cyan: { box: [x,y], goal: [x,y] }, ... }
+        zones = None
+        m_zones = re.search(r"zones:\s*\{(.*?)\n      \},", chunk, flags=re.S)
+        if m_zones:
+            zones = {}
+            for zname, bx, by, gx, gy in re.findall(
+                r"(\w+):\s*\{\s*box:\s*\[(\d+),\s*(\d+)\],\s*goal:\s*\[(\d+),\s*(\d+)\]\s*\}",
+                m_zones.group(1),
+            ):
+                zones[zname] = {"box": (int(bx), int(by)), "goal": (int(gx), int(gy))}
+
         levels.append({
             "id": int(m_id.group(1)),
             "title": m_title.group(1),
@@ -54,6 +65,7 @@ def load_levels():
             "timeLimit": time_limit,
             "pushAxis": push_axis,
             "blockers": blockers,
+            "zones": zones,
         })
     return levels
 
@@ -200,7 +212,82 @@ def solve_and_audit(level):
         f"Level {level['id']}: {len(start_boxes)} boxes != {len(goals)} goals"
     )
     push_axis = level.get("pushAxis", "all")
+    zones = level.get("zones")
     dead_squares = compute_dead_squares(w, h, walls, floors, goals, push_axis)
+
+    # Check zone-level reachability for designated target zones
+    if zones:
+        print(f"\n=== Level {level['id']}: {level['title']} ({w}x{h}) ===")
+        print(f"Mode: DESIGNATED TARGET ZONES ({len(zones)} zones), Dead squares: {len(dead_squares)}")
+        box_goals = []
+        for zname, zinfo in zones.items():
+            assert zinfo["box"] in start_boxes, f"Level {level['id']} zone {zname}: box {zinfo['box']} missing"
+            assert zinfo["goal"] in goals, f"Level {level['id']} zone {zname}: goal {zinfo['goal']} missing"
+            box_goals.append((zname, zinfo["box"], zinfo["goal"]))
+        # Solve with ordered tuple of box positions matching their specific goals!
+        ordered_names = [x[0] for x in box_goals]
+        start_tuple = tuple(x[1] for x in box_goals)
+        goal_tuple = tuple(x[2] for x in box_goals)
+        z_dead = {
+            zname: compute_dead_squares(w, h, walls, floors, {zinfo["goal"]}, push_axis)
+            for zname, zinfo in zones.items()
+        }
+        start_st = (start_player, start_tuple)
+        visited_z = {start_st}
+        q_z = collections.deque([(start_player, start_tuple, 0, 0)])
+        sol_z = None
+        while q_z and len(visited_z) <= 500000:
+            p, bt, steps, pushes = q_z.popleft()
+            if bt == goal_tuple:
+                sol_z = (steps, pushes)
+                break
+            bset = set(bt)
+            px, py = p
+            for dx, dy in DIRS:
+                np = (px + dx, py + dy)
+                if np not in floors:
+                    continue
+                if np in bset:
+                    if push_axis == "horizontal" and dy != 0:
+                        continue
+                    if push_axis == "vertical" and dx != 0:
+                        continue
+                    nb = (np[0] + dx, np[1] + dy)
+                    if nb not in floors or nb in bset:
+                        continue
+                    idx = bt.index(np)
+                    zname = ordered_names[idx]
+                    if nb in z_dead[zname]:
+                        continue
+                    nbt = bt[:idx] + (nb,) + bt[idx + 1:]
+                    st = (np, nbt)
+                    if st not in visited_z:
+                        visited_z.add(st)
+                        q_z.append((np, nbt, steps + 1, pushes + 1))
+                else:
+                    st = (np, bt)
+                    if st not in visited_z:
+                        visited_z.add(st)
+                        q_z.append((np, bt, steps + 1, pushes))
+        # Validate any blocker paths
+        for blk in level.get("blockers", []):
+            pts = blk["path"]
+            for i, pt in enumerate(pts):
+                if pt not in floors:
+                    print(f"  ERROR: Blocker {blk['id']} point {pt} is not on floor!")
+                    return False
+                if i > 0 and abs(pt[0] - pts[i - 1][0]) + abs(pt[1] - pts[i - 1][1]) != 1:
+                    print(f"  ERROR: Blocker {blk['id']} non-adjacent step {pts[i-1]} -> {pt}")
+                    return False
+            sp = pts[blk["startIndex"]]
+            if sp == start_player or sp in start_boxes:
+                print(f"  ERROR: Blocker {blk['id']} spawns on player/box at {sp}!")
+                return False
+        if sol_z is None:
+            print("  ERROR: ZONE LEVEL UNSOLVABLE!")
+            return False
+        print(f"  SOLVABLE (exact zone match)! Min steps = {sol_z[0]}, pushes = {sol_z[1]}")
+        return True
 
     # First, BFS for shortest solution (steps), skipping provably deadlocked pushes
     start = (start_player, start_boxes)

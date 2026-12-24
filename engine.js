@@ -39,7 +39,24 @@
       badge: 'Column Lock',
       message: 'This vertical block cannot reach any pedestal up or down from here. Press Z to undo.',
     },
+    wrong_zone_lock: {
+      badge: 'Wrong Zone',
+      message: 'A block is trapped on another block’s target zone. Press Z to undo.',
+    },
   };
+
+  function isGoalMatch(level, box) {
+    const k = key(box.x, box.y);
+    if (!level.goals.has(k)) return false;
+    if (!level.hasZones) return true;
+    return level.goalZones.get(k) === box.zone;
+  }
+
+  function isWrongZone(level, box) {
+    if (!level.hasZones) return false;
+    const k = key(box.x, box.y);
+    return level.goals.has(k) && level.goalZones.get(k) !== box.zone;
+  }
 
   function getPushAxis(def) {
     if (def.pushAxis === 'horizontal' || def.pushAxis === 'vertical') return def.pushAxis;
@@ -75,8 +92,20 @@
     const walls = new Set();
     const floors = new Set();
     const goals = new Set();
+    const goalZones = new Map();
     const boxes = [];
     let player = { x: 0, y: 0 };
+
+    // Optional zone assignments: { cyan: { box: [x,y], goal: [x,y] }, ... }
+    const boxZoneLookup = new Map();
+    const zoneDefs = levelDef.zones || null;
+    const hasZones = Boolean(zoneDefs);
+    if (zoneDefs) {
+      for (const [zName, zInfo] of Object.entries(zoneDefs)) {
+        if (zInfo.box) boxZoneLookup.set(key(zInfo.box[0], zInfo.box[1]), zName);
+        if (zInfo.goal) goalZones.set(key(zInfo.goal[0], zInfo.goal[1]), zName);
+      }
+    }
 
     for (let y = 0; y < height; y++) {
       const row = grid[y];
@@ -92,10 +121,10 @@
           if (ch === 'G') {
             goals.add(k);
           } else if (ch === 'B') {
-            boxes.push({ id: boxes.length, x, y });
+            boxes.push({ id: boxes.length, x, y, zone: boxZoneLookup.get(k) || null });
           } else if (ch === '*') {
             goals.add(k);
-            boxes.push({ id: boxes.length, x, y });
+            boxes.push({ id: boxes.length, x, y, zone: boxZoneLookup.get(k) || null });
           } else if (ch === 'P') {
             player = { x, y };
           } else if (ch === '+') {
@@ -109,6 +138,15 @@
     const pushAxis = getPushAxis(levelDef);
     const horizontalOnly = pushAxis === 'horizontal';
     const deadSquares = computeDeadSquares(floors, goals, pushAxis);
+    const deadSquaresByZone = new Map();
+    if (hasZones) {
+      for (const [zName, zInfo] of Object.entries(zoneDefs)) {
+        if (zInfo.goal) {
+          const zGoals = new Set([key(zInfo.goal[0], zInfo.goal[1])]);
+          deadSquaresByZone.set(zName, computeDeadSquares(floors, zGoals, pushAxis));
+        }
+      }
+    }
     const deadReasons = new Map();
     for (const dk of deadSquares) {
       if (pushAxis === 'horizontal') {
@@ -131,12 +169,15 @@
       def: levelDef,
       pushAxis,
       horizontalOnly,
+      hasZones,
+      goalZones,
       width,
       height,
       walls,
       floors,
       goals,
       deadSquares,
+      deadSquaresByZone,
       deadReasons,
       initialPlayer: player,
       initialBoxes: boxes,
@@ -189,7 +230,13 @@
     // 1. Simple dead squares (corner, bare dead wall, or single-axis dead end)
     for (const b of boxes) {
       const k = key(b.x, b.y);
-      if (!level.goals.has(k) && level.deadSquares.has(k)) {
+      if (isGoalMatch(level, b)) continue;
+      if (level.hasZones && b.zone && level.deadSquaresByZone.has(b.zone)) {
+        const zDead = level.deadSquaresByZone.get(b.zone);
+        if (zDead.has(k)) {
+          stuck.set(b.id, isWrongZone(level, b) ? 'wrong_zone_lock' : (level.deadReasons.get(k) || 'corner'));
+        }
+      } else if (level.deadSquares.has(k)) {
         const fallback =
           level.pushAxis === 'horizontal'
             ? 'horizontal_trap'
@@ -285,12 +332,12 @@
   }
 
   function cloneBoxes(boxes) {
-    return boxes.map((b) => ({ id: b.id, x: b.x, y: b.y }));
+    return boxes.map((b) => ({ id: b.id, x: b.x, y: b.y, zone: b.zone || null }));
   }
 
   function isSolved(level, boxes) {
     for (const b of boxes) {
-      if (!level.goals.has(key(b.x, b.y))) return false;
+      if (!isGoalMatch(level, b)) return false;
     }
     return true;
   }
@@ -298,7 +345,16 @@
   function countOnGoal(level, boxes) {
     let n = 0;
     for (const b of boxes) {
-      if (level.goals.has(key(b.x, b.y))) n++;
+      if (isGoalMatch(level, b)) n++;
+    }
+    return n;
+  }
+
+  function countWrongZone(level, boxes) {
+    if (!level.hasZones) return 0;
+    let n = 0;
+    for (const b of boxes) {
+      if (isWrongZone(level, b)) n++;
     }
     return n;
   }
@@ -313,6 +369,7 @@
       const nxt = def.path[nextIdx];
       return {
         id: def.id,
+        kind: def.kind || 'sentinel', // 'sentinel' (tags player) | 'gate' (solid moving obstacle)
         path: def.path.map((p) => ({ x: p.x, y: p.y })),
         index: startIndex,
         dir,
@@ -370,6 +427,7 @@
       timeLeft: timeLimit,
       timerActive: false,
       onGoalCount: countOnGoal(level, boxes),
+      wrongZoneCount: countWrongZone(level, boxes),
       lastEvent: { type: 'load' },
     };
   }
@@ -430,17 +488,20 @@
       });
 
       const prevStuckSize = state.stuck.size;
-      const prevOnGoal = level.goals.has(nk);
+      const prevOnGoal = isGoalMatch(level, state.boxes[boxIdx]);
       state.boxes[boxIdx].x = bx;
       state.boxes[boxIdx].y = by;
+      const landedOnGoal = isGoalMatch(level, state.boxes[boxIdx]);
+      const landedOnWrongGoal = isWrongZone(level, state.boxes[boxIdx]);
       pushedBox = {
         id: state.boxes[boxIdx].id,
         fromX: nx,
         fromY: ny,
         toX: bx,
         toY: by,
-        landedOnGoal: level.goals.has(bk),
-        leftGoal: prevOnGoal && !level.goals.has(bk),
+        landedOnGoal,
+        landedOnWrongGoal,
+        leftGoal: prevOnGoal && !landedOnGoal,
       };
       state.pushes += 1;
       state.player.x = nx;
@@ -448,6 +509,7 @@
       state.steps += 1;
       state.stuck = detectDeadlocks(level, state.boxes);
       state.onGoalCount = countOnGoal(level, state.boxes);
+      state.wrongZoneCount = countWrongZone(level, state.boxes);
       state.solved = isSolved(level, state.boxes);
 
       const newDeadlock = state.stuck.size > prevStuckSize || (state.stuck.has(pushedBox.id) && prevStuckSize === 0);
@@ -497,6 +559,7 @@
     state.pushes = prev.pushes;
     state.stuck = detectDeadlocks(state.level, state.boxes);
     state.onGoalCount = countOnGoal(state.level, state.boxes);
+    state.wrongZoneCount = countWrongZone(state.level, state.boxes);
     state.solved = isSolved(state.level, state.boxes);
     state.lastEvent = { type: 'undo' };
     return true;
@@ -521,6 +584,7 @@
     state.history = [];
     state.stuck = detectDeadlocks(state.level, state.boxes);
     state.onGoalCount = countOnGoal(state.level, state.boxes);
+    state.wrongZoneCount = countWrongZone(state.level, state.boxes);
     state.solved = isSolved(state.level, state.boxes);
     state.failed = null;
     state.timeLeft = state.timeLimit;
@@ -559,9 +623,10 @@
         const target = blk.path[step.index];
         const hitBox = state.boxes.some((b) => b.x === target.x && b.y === target.y);
         const hitBlocker = hasBlockerAt(state, target.x, target.y, blk.id);
+        const hitPlayerAsGate = blk.kind === 'gate' && target.x === state.player.x && target.y === state.player.y;
 
-        if (hitBox || hitBlocker) {
-          // Bounce back cleanly along the rail without overlapping the ice block / other blocker
+        if (hitBox || hitBlocker || hitPlayerAsGate) {
+          // Bounce back cleanly along the rail without overlapping the ice block / other blocker / player (for gates)
           blk.dir = -step.dir;
           const rev = getNextBlockerIndex(blk.path.length, blk.index, blk.dir);
           const revPt = blk.path[rev.index];
@@ -577,7 +642,7 @@
           blk.nextX = blk.path[upcoming.index].x;
           blk.nextY = blk.path[upcoming.index].y;
 
-          if (blk.x === state.player.x && blk.y === state.player.y) {
+          if (blk.kind !== 'gate' && blk.x === state.player.x && blk.y === state.player.y) {
             // Only fail if player has started moving (grace before first move on load)
             if (state.timerActive || state.steps > 0) {
               state.failed = 'hit';
@@ -597,7 +662,7 @@
   function getPrimaryDeadlock(state) {
     if (state.stuck.size === 0) return null;
     // Prefer specific teaching messages
-    const priority = ['wall_pair', 'cluster', 'horizontal_trap', 'vertical_trap', 'corner', 'dead_wall'];
+    const priority = ['wrong_zone_lock', 'wall_pair', 'cluster', 'horizontal_trap', 'vertical_trap', 'corner', 'dead_wall'];
     const reasons = Array.from(state.stuck.values());
     for (const p of priority) {
       if (reasons.includes(p)) {
@@ -658,13 +723,15 @@
     nextBoxes[boxIdx].y = ty;
     const nextStuck = detectDeadlocks(level, nextBoxes);
     const deadlockReason = nextStuck.get(box.id) || null;
-    const landsOnGoal = level.goals.has(tk);
+    const landsOnGoal = isGoalMatch(level, nextBoxes[boxIdx]);
+    const landsOnWrongGoal = isWrongZone(level, nextBoxes[boxIdx]);
     return {
       boxId: box.id,
       toX: tx,
       toY: ty,
       blocked: false,
       landsOnGoal,
+      landsOnWrongGoal,
       wouldDeadlock: Boolean(deadlockReason),
       deadlockReason,
     };
@@ -686,5 +753,7 @@
     getOpenPushDirections,
     previewPush,
     hasBlockerAt,
+    isGoalMatch,
+    isWrongZone,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
