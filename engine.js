@@ -31,6 +31,10 @@
       badge: '2×2 Freeze',
       message: 'Four walls and blocks form a solid square that can never shift. Press Z to undo.',
     },
+    horizontal_trap: {
+      badge: 'Row Lock',
+      message: 'This horizontal block cannot reach any pedestal left or right from here. Press Z to undo.',
+    },
   };
 
   function key(x, y) {
@@ -80,9 +84,14 @@
       }
     }
 
-    const deadSquares = computeDeadSquares(floors, goals);
+    const horizontalOnly = Boolean(levelDef.horizontalOnly);
+    const deadSquares = computeDeadSquares(floors, goals, horizontalOnly);
     const deadReasons = new Map();
     for (const dk of deadSquares) {
+      if (horizontalOnly) {
+        deadReasons.set(dk, 'horizontal_trap');
+        continue;
+      }
       const { x, y } = parseKey(dk);
       const up = walls.has(key(x, y - 1));
       const down = walls.has(key(x, y + 1));
@@ -93,6 +102,7 @@
 
     return {
       def: levelDef,
+      horizontalOnly,
       width,
       height,
       walls,
@@ -108,8 +118,10 @@
   /**
    * Reverse-pull BFS from every target pedestal assuming no other boxes exist.
    * Any floor tile NOT reached can NEVER hold a box that reaches a pedestal.
+   * When horizontalOnly is true, only left/right reverse pulls are allowed.
    */
-  function computeDeadSquares(floors, goals) {
+  function computeDeadSquares(floors, goals, horizontalOnly = false) {
+    const pushDirs = horizontalOnly ? DIRS.filter((d) => d.dy === 0) : DIRS;
     const alive = new Set();
     const queue = [];
     for (const gk of goals) {
@@ -119,7 +131,7 @@
     let head = 0;
     while (head < queue.length) {
       const { x: bx, y: by } = queue[head++];
-      for (const { dx, dy } of DIRS) {
+      for (const { dx, dy } of pushDirs) {
         const prevB = key(bx - dx, by - dy);
         const prevP = key(bx - 2 * dx, by - 2 * dy);
         if (floors.has(prevB) && floors.has(prevP) && !alive.has(prevB)) {
@@ -146,12 +158,30 @@
     // boxId -> reason string
     const stuck = new Map();
 
-    // 1. Simple dead squares (corner or bare dead wall)
+    // 1. Simple dead squares (corner, bare dead wall, or horizontal dead end)
     for (const b of boxes) {
       const k = key(b.x, b.y);
       if (!level.goals.has(k) && level.deadSquares.has(k)) {
-        stuck.set(b.id, level.deadReasons.get(k) || 'corner');
+        stuck.set(b.id, level.deadReasons.get(k) || (level.horizontalOnly ? 'horizontal_trap' : 'corner'));
       }
+    }
+
+    // 1b. In horizontal-only mode, two adjacent non-goal boxes pressed against each other
+    //     on the same row with NO goal reachable horizontally outside each other are locked.
+    if (level.horizontalOnly) {
+      for (const b of boxes) {
+        const bk = key(b.x, b.y);
+        if (level.goals.has(bk)) continue;
+        // Check if blocked on both left & right by wall or another box (if so, unpushable!)
+        const leftWall = level.walls.has(key(b.x - 1, b.y));
+        const rightWall = level.walls.has(key(b.x + 1, b.y));
+        const leftBox = boxMap.has(key(b.x - 1, b.y));
+        const rightBox = boxMap.has(key(b.x + 1, b.y));
+        if ((leftWall || leftBox) && (rightWall || rightBox)) {
+          stuck.set(b.id, 'horizontal_trap');
+        }
+      }
+      return stuck;
     }
 
     // 2. Adjacent pair flush against the same wall (wall_pair)
@@ -341,6 +371,10 @@
     let pushedBox = null;
 
     if (boxIdx !== -1) {
+      if (level.horizontalOnly && dy !== 0) {
+        state.lastEvent = { type: 'bump', dx, dy, boxId: state.boxes[boxIdx].id, axisLocked: true };
+        return { moved: false, reason: 'axis_locked' };
+      }
       const bx = nx + dx;
       const by = ny + dy;
       const bk = key(bx, by);
@@ -528,8 +562,8 @@
 
   function getPrimaryDeadlock(state) {
     if (state.stuck.size === 0) return null;
-    // Prefer wall_pair / cluster / corner in priority so teaching message is specific
-    const priority = ['wall_pair', 'cluster', 'corner', 'dead_wall'];
+    // Prefer wall_pair / cluster / horizontal_trap / corner in priority so teaching message is specific
+    const priority = ['wall_pair', 'cluster', 'horizontal_trap', 'corner', 'dead_wall'];
     const reasons = Array.from(state.stuck.values());
     for (const p of priority) {
       if (reasons.includes(p)) {
@@ -545,8 +579,9 @@
    * (purely local physical affordance, used for subtle hover/guide cues).
    */
   function getOpenPushDirections(state, box) {
+    const pushDirs = state.level.horizontalOnly ? DIRS.filter((d) => d.dy === 0) : DIRS;
     const dirs = [];
-    for (const d of DIRS) {
+    for (const d of pushDirs) {
       const standK = key(box.x - d.dx, box.y - d.dy);
       const destK = key(box.x + d.dx, box.y + d.dy);
       const standOpen = state.level.floors.has(standK) && !state.boxes.some((b) => b.x === box.x - d.dx && b.y === box.y - d.dy);
@@ -570,6 +605,9 @@
     if (boxIdx === -1) return null;
 
     const box = state.boxes[boxIdx];
+    if (level.horizontalOnly && dy !== 0) {
+      return { boxId: box.id, toX: nx + dx, toY: ny + dy, blocked: true, axisLocked: true, landsOnGoal: false, wouldDeadlock: false, deadlockReason: null };
+    }
     const tx = nx + dx;
     const ty = ny + dy;
     const tk = key(tx, ty);

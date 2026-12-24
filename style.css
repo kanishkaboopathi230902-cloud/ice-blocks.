@@ -143,6 +143,16 @@ body {
   opacity: 0.6;
 }
 
+.level-btn.is-horizontal {
+  border-color: rgba(82, 229, 180, 0.28);
+}
+
+.level-btn.is-horizontal.active {
+  background: rgba(82, 229, 180, 0.16);
+  border-color: rgba(110, 238, 196, 0.72);
+  box-shadow: 0 0 0 1px rgba(110, 238, 196, 0.2) inset;
+}
+
 .level-btn.is-escalation {
   border-color: rgba(247, 179, 91, 0.28);
 }
@@ -238,6 +248,11 @@ body {
 .stat-timer.is-urgent .stat-value {
   color: var(--warn-coral);
   animation: timerPulse 0.65s ease-in-out infinite alternate;
+}
+
+.room-pill.is-horizontal {
+  background: linear-gradient(135deg, #aefbe0, #4dd7ad);
+  color: #062118;
 }
 
 .room-pill.is-escalation {

@@ -108,9 +108,11 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       const isEsc = lvl.tier === 'escalation';
+      const isHoriz = lvl.tier === 'horizontal';
       btn.className =
         'level-btn' +
         (isEsc ? ' is-escalation' : '') +
+        (isHoriz ? ' is-horizontal' : '') +
         (idx === app.levelIndex ? ' active' : '');
       btn.dataset.index = String(idx);
       const num = String(lvl.id).padStart(2, '0');
@@ -149,8 +151,10 @@
     computeMetrics();
 
     const isEsc = lvlDef.tier === 'escalation';
+    const isHoriz = lvlDef.tier === 'horizontal';
     dom.roomPill.textContent = String(lvlDef.id).padStart(2, '0');
     dom.roomPill.classList.toggle('is-escalation', isEsc);
+    dom.roomPill.classList.toggle('is-horizontal', isHoriz);
     dom.roomTitle.textContent = lvlDef.title;
     dom.roomLesson.textContent = lvlDef.lesson;
     dom.legendBlocker.hidden = app.state.blockers.length === 0;
@@ -224,12 +228,16 @@
     if (cancelWalk) app.walkQueue = [];
     const res = Engine.tryMove(app.state, dx, dy);
     if (!res.moved) {
-      if (res.reason === 'wall' || res.reason === 'box' || res.reason === 'blocker') {
+      if (res.reason === 'wall' || res.reason === 'box' || res.reason === 'blocker' || res.reason === 'axis_locked') {
         app.bumpOffset = { x: dx, y: dy, timer: 0.14 };
         sound.playBump();
         if (res.reason === 'blocker') {
           app.noticeText = 'Blocker in the way — wait for the rail to clear.';
           app.noticeTimer = 1.8;
+          updateHUD();
+        } else if (res.reason === 'axis_locked') {
+          app.noticeText = 'This ice block only slides left and right — walk around to push sideways.';
+          app.noticeTimer = 2.1;
           updateHUD();
         }
       }
@@ -809,6 +817,27 @@
       ctx.strokeStyle = `rgba(255, 118, 102, ${halo})`;
       ctx.lineWidth = 2.4;
       ctx.stroke();
+    } else if (app.state.level.horizontalOnly) {
+      // Engraved left-right chevrons showing horizontal-only movement
+      const arrowSpan = t * 0.16;
+      const tip = t * 0.085;
+      ctx.strokeStyle = 'rgba(18, 92, 134, 0.78)';
+      ctx.lineWidth = Math.max(2, t * 0.042);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      // Shaft
+      ctx.beginPath();
+      ctx.moveTo(cx - arrowSpan + 1, cy);
+      ctx.lineTo(cx + arrowSpan - 1, cy);
+      // Left head
+      ctx.moveTo(cx - arrowSpan + tip, cy - tip * 0.75);
+      ctx.lineTo(cx - arrowSpan, cy);
+      ctx.lineTo(cx - arrowSpan + tip, cy + tip * 0.75);
+      // Right head
+      ctx.moveTo(cx + arrowSpan - tip, cy - tip * 0.75);
+      ctx.lineTo(cx + arrowSpan, cy);
+      ctx.lineTo(cx + arrowSpan - tip, cy + tip * 0.75);
+      ctx.stroke();
     }
 
     ctx.restore();
@@ -972,6 +1001,43 @@
     }
   }
 
+  function drawHorizontalGrooves(t) {
+    if (!app.state.level.horizontalOnly) return;
+    const { level } = app.state;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(32, 128, 174, 0.18)';
+    ctx.lineWidth = Math.max(2, t * 0.055);
+    ctx.lineCap = 'round';
+    for (let y = 0; y < level.height; y++) {
+      // Only etch grooves along rows that hold a target pedestal
+      let hasGoal = false;
+      for (let x = 0; x < level.width; x++) {
+        if (level.goals.has(Engine.key(x, y))) {
+          hasGoal = true;
+          break;
+        }
+      }
+      if (!hasGoal) continue;
+      for (let x = 0; x < level.width; x++) {
+        const k = Engine.key(x, y);
+        if (!level.floors.has(k) || level.deadSquares.has(k)) continue;
+        const py = app.originY + (y + 0.5) * t;
+        const leftConnected = level.floors.has(Engine.key(x - 1, y)) && !level.deadSquares.has(Engine.key(x - 1, y));
+        const rightConnected = level.floors.has(Engine.key(x + 1, y)) && !level.deadSquares.has(Engine.key(x + 1, y));
+        if (!leftConnected && !rightConnected) continue;
+        const sx = app.originX + (leftConnected ? x : x + 0.25) * t;
+        const ex = app.originX + (rightConnected ? x + 1 : x + 0.75) * t;
+        ctx.beginPath();
+        ctx.moveTo(sx, py - t * 0.12);
+        ctx.lineTo(ex, py - t * 0.12);
+        ctx.moveTo(sx, py + t * 0.12);
+        ctx.lineTo(ex, py + t * 0.12);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   function drawCallouts(t) {
     if (!app.showDangerZones) return;
     const callouts = app.state.level.def.calloutCells || [];
@@ -981,9 +1047,14 @@
         (app.state.player.x === c.x && app.state.player.y === c.y) ||
         app.state.boxes.some((b) => b.x === c.x && b.y === c.y);
       if (occupied) continue;
-      const label = compact
-        ? (c.label === 'Corner trap' ? 'Trap' : c.label === 'Bare wall' ? 'Dead wall' : 'No pair')
-        : c.label;
+      const compactMap = {
+        'Corner trap': 'Trap',
+        'Bare wall': 'Dead wall',
+        'Keep apart': 'No pair',
+        'Overshoot trap': 'Trap',
+        'Dead end': 'Stuck',
+      };
+      const label = compact ? (compactMap[c.label] || c.label) : c.label;
       const cx = app.originX + (c.x + 0.5) * t;
       const cy = app.originY + (c.y + 0.5) * t;
       ctx.save();
@@ -1181,6 +1252,7 @@
       }
     }
 
+    drawHorizontalGrooves(t);
     drawBlockerTracks(t);
     drawGuides(t);
     drawPushPreviews(t);

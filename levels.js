@@ -15,6 +15,56 @@
   const TRAINING_LEVELS = [
     {
       id: 1,
+      tier: 'horizontal',
+      horizontalOnly: true,
+      shortTitle: 'Side Slide',
+      title: 'Side Slide',
+      lesson: 'These grooved ice blocks slide left and right only. Push the top block right and the bottom block left — do not overshoot into a wall.',
+      stuckTip: 'Walk around the stone obstacles to stand on the side you push from. Overshooting a pedestal traps the block against the wall.',
+      grid: [
+        '#########',
+        '#...#...#',
+        '#.PB..G.#',
+        '#..#.#..#',
+        '#.G..B..#',
+        '#...#...#',
+        '#########',
+      ],
+      guides: [
+        { from: [3, 2], to: [6, 2], label: 'Push right' },
+        { from: [5, 4], to: [2, 4], label: 'Push left' },
+      ],
+      calloutCells: [
+        { x: 7, y: 2, label: 'Overshoot trap' },
+        { x: 1, y: 4, label: 'Overshoot trap' },
+      ],
+    },
+    {
+      id: 2,
+      tier: 'horizontal',
+      horizontalOnly: true,
+      shortTitle: 'Crossbar',
+      title: 'Crossbar',
+      lesson: 'Navigate around obstacles to push left or right without jamming a block into a dead end.',
+      stuckTip: 'Horizontal blocks cannot move up or down. Stop cleanly on each pedestal before hitting a wall or stone.',
+      grid: [
+        '##########',
+        '#........#',
+        '#.G..B.#.#',
+        '#..#..#..#',
+        '#.P.B..G.#',
+        '#.#.B..G.#',
+        '##########',
+      ],
+      guides: [],
+      calloutCells: [
+        { x: 1, y: 2, label: 'Dead end' },
+        { x: 3, y: 5, label: 'Dead end' },
+      ],
+    },
+    {
+      id: 3,
+      tier: 'training',
       shortTitle: 'First Push',
       title: 'First Push',
       lesson: 'Push ice blocks onto the glowing pedestals. You cannot pull — avoid corners and dead walls.',
@@ -39,7 +89,8 @@
       ],
     },
     {
-      id: 2,
+      id: 4,
+      tier: 'training',
       shortTitle: 'Wall Pin',
       title: 'Wall Pin',
       lesson: 'Keep blocks off bare walls. Without a pedestal along that edge, a wall-pinned block is lost.',
@@ -59,7 +110,8 @@
       ],
     },
     {
-      id: 3,
+      id: 5,
+      tier: 'training',
       shortTitle: 'Walk Around',
       title: 'Walk Around',
       lesson: 'Step around each block to push from the safe side instead of shoving it into a dead pocket.',
@@ -80,7 +132,8 @@
       ],
     },
     {
-      id: 4,
+      id: 6,
+      tier: 'training',
       shortTitle: 'Ice Pair',
       title: 'Ice Pair',
       lesson: 'Two blocks pressed side-by-side along a wall freeze each other — even when pedestals sit on that wall.',
@@ -100,7 +153,7 @@
       ],
     },
     {
-      id: 5,
+      id: 7,
       tier: 'training',
       shortTitle: 'Sanctuary',
       title: 'Quiet Sanctuary',
@@ -119,7 +172,7 @@
       calloutCells: [],
     },
     {
-      id: 6,
+      id: 8,
       tier: 'escalation',
       shortTitle: 'Patrol Gate',
       title: 'Patrol Gate',
@@ -157,7 +210,7 @@
       ],
     },
     {
-      id: 7,
+      id: 9,
       tier: 'escalation',
       shortTitle: 'Twin Rails',
       title: 'Twin Rails',
@@ -207,7 +260,7 @@
       ],
     },
     {
-      id: 8,
+      id: 10,
       tier: 'escalation',
       shortTitle: 'Crossfire',
       title: 'Crossfire',
@@ -263,7 +316,7 @@
       ],
     },
     {
-      id: 9,
+      id: 11,
       tier: 'escalation',
       shortTitle: 'Gauntlet',
       title: 'Glacier Gauntlet',
