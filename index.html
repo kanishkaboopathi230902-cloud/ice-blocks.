@@ -42,6 +42,11 @@
         <div class="room-heading">
           <span class="room-pill" id="room-pill">01</span>
           <h2 id="room-title">First Push</h2>
+          <div class="legend" aria-label="Tile legend">
+            <span class="legend-item"><i class="swatch swatch-ice" aria-hidden="true"></i>Ice block</span>
+            <span class="legend-item"><i class="swatch swatch-goal" aria-hidden="true"></i>Pedestal</span>
+            <span class="legend-item"><i class="swatch swatch-trap" aria-hidden="true"></i>Stuck zone</span>
+          </div>
         </div>
         <p class="room-lesson" id="room-lesson">
           Push ice blocks onto the glowing pedestals. You cannot pull — avoid corners and dead walls.
@@ -83,7 +88,7 @@
             <span>Reset</span>
             <kbd>R</kbd>
           </button>
-          <button type="button" class="btn btn-control" id="btn-zones" aria-pressed="false" title="Highlight permanently stuck tiles (H)">
+          <button type="button" class="btn btn-control" id="btn-zones" aria-pressed="true" title="Highlight permanently stuck tiles (H)">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.2l7 12.2H3L10 3.2zM10 8v3.6M10 13.8h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span>Stuck Zones</span>
             <kbd>H</kbd>

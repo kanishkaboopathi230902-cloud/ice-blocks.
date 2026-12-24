@@ -230,6 +230,53 @@ body {
   align-items: center;
   gap: 9px;
   flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: 6px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.7rem;
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+
+.swatch {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.swatch-ice {
+  background: linear-gradient(135deg, #f2fcff, #5bc5ea);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+}
+
+.swatch-goal {
+  background: rgba(247, 179, 91, 0.25);
+  border: 1.5px solid #e69d3b;
+  transform: rotate(45deg) scale(0.84);
+}
+
+.swatch-trap {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(235, 90, 74, 0.42) 0 2px,
+    rgba(235, 90, 74, 0.1) 2px 5px
+  );
+  border: 1px solid rgba(255, 123, 107, 0.65);
 }
 
 .room-pill {
@@ -571,6 +618,7 @@ body {
   .stats { grid-area: stats; justify-content: flex-end; }
   .level-strip { grid-area: strip; justify-content: flex-start; overflow-x: auto; }
   .stage-meta { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .legend { margin-left: 0; padding-left: 0; border-left: none; }
   .room-lesson { text-align: left; }
   .btn-control kbd { display: none; }
 }

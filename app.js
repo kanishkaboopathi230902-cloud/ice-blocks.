@@ -49,7 +49,7 @@
     levelIndex: 0,
     state: null,
     completed: loadCompleted(),
-    showDangerZones: false,
+    showDangerZones: true,
     hoverTile: null,
     // Layout metrics computed on resize / level load
     viewW: 900,
@@ -803,20 +803,75 @@
     }
   }
 
+  function drawPushPreviews(t) {
+    if (app.state.solved) return;
+    const pulse = 0.55 + 0.35 * Math.sin(app.time * 4.2);
+
+    for (const d of Engine.DIRS) {
+      const preview = Engine.previewPush(app.state, d.dx, d.dy);
+      if (!preview || preview.blocked) continue;
+
+      const tx = app.originX + preview.toX * t;
+      const ty = app.originY + preview.toY * t;
+      const pad = t * 0.14;
+
+      ctx.save();
+      roundedRectPath(tx + pad, ty + pad, t - pad * 2, t - pad * 2, Math.max(5, t * 0.16));
+      if (preview.wouldDeadlock) {
+        ctx.fillStyle = `rgba(255, 110, 92, ${0.14 + pulse * 0.1})`;
+        ctx.fill();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = `rgba(235, 78, 60, ${0.72 + pulse * 0.25})`;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Small warning '!' centered inside destination preview
+        const cx = tx + t / 2;
+        const cy = ty + t / 2;
+        ctx.fillStyle = 'rgba(180, 42, 28, 0.88)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(7, t * 0.13), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff3f0';
+        ctx.font = `800 ${Math.max(9, Math.round(t * 0.16))}px "Inter", "Segoe UI", system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('!', cx, cy + 0.5);
+      } else if (preview.landsOnGoal) {
+        ctx.strokeStyle = `rgba(42, 204, 152, ${0.65 + pulse * 0.3})`;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+      } else if (app.showDangerZones) {
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = 'rgba(38, 134, 184, 0.5)';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    }
+  }
+
   function drawCallouts(t) {
     if (!app.showDangerZones) return;
     const callouts = app.state.level.def.calloutCells || [];
+    const compact = t < 62;
     for (const c of callouts) {
       const occupied =
         (app.state.player.x === c.x && app.state.player.y === c.y) ||
         app.state.boxes.some((b) => b.x === c.x && b.y === c.y);
       if (occupied) continue;
+      const label = compact
+        ? (c.label === 'Corner trap' ? 'Trap' : c.label === 'Bare wall' ? 'Dead wall' : 'No pair')
+        : c.label;
       const cx = app.originX + (c.x + 0.5) * t;
       const cy = app.originY + (c.y + 0.5) * t;
       ctx.save();
-      ctx.font = `700 ${Math.max(9, Math.round(t * 0.145))}px "Inter", "Segoe UI", system-ui, sans-serif`;
-      const metrics = ctx.measureText(c.label);
-      const pw = metrics.width + 10;
+      ctx.font = `700 ${Math.max(9, Math.round(t * 0.14))}px "Inter", "Segoe UI", system-ui, sans-serif`;
+      const metrics = ctx.measureText(label);
+      const maxPw = t - 6;
+      const pw = Math.min(maxPw, metrics.width + 10);
       const ph = Math.max(15, t * 0.24);
       roundedRectPath(cx - pw / 2, cy - ph / 2, pw, ph, ph / 2);
       ctx.fillStyle = 'rgba(14, 26, 39, 0.86)';
@@ -827,7 +882,7 @@
       ctx.fillStyle = '#ffe9d4';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(c.label, cx, cy + 0.5);
+      ctx.fillText(label, cx, cy + 0.5, maxPw - 6);
       ctx.restore();
     }
   }
@@ -898,6 +953,7 @@
     }
 
     drawGuides(t);
+    drawPushPreviews(t);
     drawHover(t);
 
     // Pass 2: depth-sorted row rendering so walls, ice blocks, and player stack cleanly in 3/4 view
