@@ -60,6 +60,19 @@ def load_levels():
             ):
                 zones[zname] = {"box": (int(bx), int(by)), "goal": (int(gx), int(gy))}
 
+        # Parse optional switches & phase barriers
+        switches = []
+        m_sw = re.search(r"switches:\s*\[(.*?)\],", chunk, flags=re.S)
+        if m_sw:
+            switches = [(int(x), int(y)) for x, y in re.findall(r"x:\s*(\d+),\s*y:\s*(\d+)", m_sw.group(1))]
+        barriers = []
+        m_bar = re.search(r"barriers:\s*\[(.*?)\],", chunk, flags=re.S)
+        if m_bar:
+            barriers = [
+                (int(x), int(y), int(ph))
+                for x, y, ph in re.findall(r"x:\s*(\d+),\s*y:\s*(\d+),\s*phase:\s*(\d+)", m_bar.group(1))
+            ]
+
         levels.append({
             "id": int(m_id.group(1)),
             "title": m_title.group(1),
@@ -69,6 +82,8 @@ def load_levels():
             "pushAxis": push_axis,
             "blockers": blockers,
             "zones": zones,
+            "switches": switches,
+            "barriers": barriers,
         })
     return levels
 
@@ -216,7 +231,97 @@ def solve_and_audit(level):
     )
     push_axis = level.get("pushAxis", "all")
     zones = level.get("zones")
+    switches = set(level.get("switches") or [])
+    barriers = {(x, y): ph for x, y, ph in (level.get("barriers") or [])}
     dead_squares = compute_dead_squares(w, h, walls, floors, goals, push_axis)
+
+    # Validate switch/barrier coordinates
+    for sx, sy in switches:
+        assert (sx, sy) in floors, f"Level {level['id']}: switch {(sx, sy)} not on floor!"
+    for (bx, by) in barriers:
+        assert (bx, by) in floors, f"Level {level['id']}: barrier {(bx, by)} not on floor!"
+
+    def barrier_raised(pt, phase, p, bset):
+        ph = barriers.get(pt)
+        if ph is None or ph != phase:
+            return False
+        if pt == p or pt in bset:
+            return False
+        return True
+
+    # Phase-aware solver for rooms with changing switch pathways
+    if switches or barriers:
+        import heapq
+        print(f"\n=== Level {level['id']}: {level['title']} ({w}x{h}) ===")
+        print(f"Mode: CHANGING PATHWAYS ({len(switches)} switch, {len(barriers)} barriers{', ' + str(len(zones)) + ' zones' if zones else ''})")
+        if zones:
+            ordered_names = list(zones.keys())
+            start_bt = tuple(zones[k]["box"] for k in ordered_names)
+            goal_bt = tuple(zones[k]["goal"] for k in ordered_names)
+            z_dead = {k: compute_dead_squares(w, h, walls, floors, {zones[k]["goal"]}, push_axis) for k in ordered_names}
+            def h_fn(bt):
+                return sum(abs(bt[i][0] - goal_bt[i][0]) + abs(bt[i][1] - goal_bt[i][1]) for i in range(len(bt)))
+            def is_win(bt):
+                return bt == goal_bt
+        else:
+            ordered_names = None
+            start_bt = tuple(sorted(start_boxes))
+            goal_bt = None
+            z_dead = None
+            goal_list = list(goals)
+            def h_fn(bt):
+                return sum(min(abs(b[0] - g[0]) + abs(b[1] - g[1]) for g in goal_list) for b in bt)
+            def is_win(bt):
+                return set(bt) == goals
+
+        start_st = (start_player, start_bt, 0)
+        best_p = {start_st: 0}
+        pq_p = [(h_fn(start_bt), 0, 0, start_player, start_bt, 0)]
+        sol_p = None
+        while pq_p and len(best_p) <= 600000:
+            _, steps, pushes, p, bt, ph = heapq.heappop(pq_p)
+            if steps > best_p.get((p, bt, ph), 10**9):
+                continue
+            if is_win(bt):
+                sol_p = (steps, pushes)
+                break
+            bset = set(bt)
+            for dx, dy in DIRS:
+                np = (p[0] + dx, p[1] + dy)
+                if np not in floors or barrier_raised(np, ph, p, bset):
+                    continue
+                if np in bset:
+                    nb = (np[0] + dx, np[1] + dy)
+                    if nb not in floors or nb in bset or barrier_raised(nb, ph, p, bset):
+                        continue
+                    if zones:
+                        idx = bt.index(np)
+                        if nb in z_dead[ordered_names[idx]]:
+                            continue
+                        nbt = bt[:idx] + (nb,) + bt[idx + 1:]
+                    else:
+                        nboxes = (bset - {np}) | {nb}
+                        if detect_deadlocks(nboxes, walls, goals, dead_squares, push_axis):
+                            continue
+                        nbt = tuple(sorted(nboxes))
+                    nph = (1 - ph) if np in switches else ph
+                    st = (np, nbt, nph)
+                    ns = steps + 1
+                    if ns < best_p.get(st, 10**9):
+                        best_p[st] = ns
+                        heapq.heappush(pq_p, (ns + h_fn(nbt), ns, pushes + 1, np, nbt, nph))
+                else:
+                    nph = (1 - ph) if np in switches else ph
+                    st = (np, bt, nph)
+                    ns = steps + 1
+                    if ns < best_p.get(st, 10**9):
+                        best_p[st] = ns
+                        heapq.heappush(pq_p, (ns + h_fn(bt), ns, pushes, np, bt, nph))
+        if sol_p is None:
+            print("  ERROR: SWITCH/BARRIER LEVEL UNSOLVABLE!")
+            return False
+        print(f"  SOLVABLE (phase pathways)! Min steps = {sol_p[0]}, pushes = {sol_p[1]}")
+        return True
 
     # Check zone-level reachability for designated target zones
     if zones:

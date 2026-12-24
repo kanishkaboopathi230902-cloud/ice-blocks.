@@ -24,9 +24,12 @@
     statSteps: document.getElementById('stat-steps'),
     statTimerWrap: document.getElementById('stat-timer-wrap'),
     statTime: document.getElementById('stat-time'),
+    statMovesWrap: document.getElementById('stat-moves-wrap'),
+    statMovesLeft: document.getElementById('stat-moves-left'),
     timerBar: document.getElementById('timer-bar'),
     timerBarFill: document.getElementById('timer-bar-fill'),
     legendZones: document.getElementById('legend-zones'),
+    legendSwitch: document.getElementById('legend-switch'),
     legendGate: document.getElementById('legend-gate'),
     legendBlocker: document.getElementById('legend-blocker'),
     canvasWrap: document.getElementById('canvas-wrap'),
@@ -115,6 +118,7 @@
       const isTight = lvl.tier === 'tight';
       const isGates = lvl.tier === 'gates';
       const isTimed = lvl.tier === 'timed';
+      const isMoves = lvl.tier === 'moves';
       btn.className =
         'level-btn' +
         (isEsc ? ' is-escalation' : '') +
@@ -123,11 +127,13 @@
         (isTight ? ' is-tight' : '') +
         (isGates ? ' is-gates' : '') +
         (isTimed ? ' is-timed' : '') +
+        (isMoves ? ' is-moves' : '') +
         (idx === app.levelIndex ? ' active' : '');
       btn.dataset.index = String(idx);
       const num = String(lvl.id).padStart(2, '0');
       btn.innerHTML = `<span>${num}</span>${app.completed.has(lvl.id) ? '<span class="done-dot" aria-label="completed"></span>' : ''}`;
-      btn.title = `${num} · ${lvl.title}${lvl.timeLimit ? ` (${lvl.timeLimit}s)` : ' (No timer)'}`;
+      const limitTag = lvl.timeLimit ? ` (${lvl.timeLimit}s)` : lvl.moveLimit ? ` (${lvl.moveLimit} moves)` : ' (No timer)';
+      btn.title = `${num} · ${lvl.title}${limitTag}`;
       btn.setAttribute('aria-current', idx === app.levelIndex ? 'true' : 'false');
       btn.addEventListener('click', () => loadLevel(idx));
       dom.levelStrip.appendChild(btn);
@@ -165,15 +171,18 @@
     const isVert = lvlDef.tier === 'vertical';
     const isGates = lvlDef.tier === 'gates';
     const isTimed = lvlDef.tier === 'timed';
+    const isMoves = lvlDef.tier === 'moves';
     dom.roomPill.textContent = String(lvlDef.id).padStart(2, '0');
     dom.roomPill.classList.toggle('is-escalation', isEsc);
     dom.roomPill.classList.toggle('is-horizontal', isHoriz);
     dom.roomPill.classList.toggle('is-vertical', isVert);
     dom.roomPill.classList.toggle('is-gates', isGates);
     dom.roomPill.classList.toggle('is-timed', isTimed);
+    dom.roomPill.classList.toggle('is-moves', isMoves);
     dom.roomTitle.textContent = lvlDef.title;
     dom.roomLesson.textContent = lvlDef.lesson;
     dom.legendZones.hidden = !app.state.level.hasZones;
+    dom.legendSwitch.hidden = app.state.level.switches.length === 0 && app.state.level.barriers.length === 0;
     const hasGate = app.state.blockers.some((b) => b.kind === 'gate');
     const hasSentinel = app.state.blockers.some((b) => b.kind !== 'gate');
     dom.legendGate.hidden = !hasGate;
@@ -248,10 +257,14 @@
     if (cancelWalk) app.walkQueue = [];
     const res = Engine.tryMove(app.state, dx, dy);
     if (!res.moved) {
-      if (res.reason === 'wall' || res.reason === 'box' || res.reason === 'blocker' || res.reason === 'axis_locked') {
+      if (res.reason === 'wall' || res.reason === 'box' || res.reason === 'blocker' || res.reason === 'barrier' || res.reason === 'axis_locked') {
         app.bumpOffset = { x: dx, y: dy, timer: 0.14 };
         sound.playBump();
-        if (res.reason === 'blocker') {
+        if (res.reason === 'barrier') {
+          app.noticeText = 'Barrier raised — step on the diamond switch to flip pathways open.';
+          app.noticeTimer = 2.0;
+          updateHUD();
+        } else if (res.reason === 'blocker') {
           const isOnlyGates = app.state.blockers.every((b) => b.kind === 'gate');
           app.noticeText = isOnlyGates
             ? 'Gate closed — wait a moment for the sliding stone to clear the lane.'
@@ -289,11 +302,25 @@
         sound.playDeadlock();
       }
 
+      if (res.toggledPhase) {
+        sound.playSwitch();
+        spawnParticles(app.state.player.x, app.state.player.y, 'dust', 0, 0);
+      }
       if (res.solved) {
         handleSolved();
+      } else if (res.failed === 'moves') {
+        handleFailed('moves');
       }
     } else {
-      sound.playStep();
+      if (res.toggledPhase) {
+        sound.playSwitch();
+        spawnParticles(app.state.player.x, app.state.player.y, 'dust', 0, 0);
+      } else {
+        sound.playStep();
+      }
+      if (res.failed === 'moves') {
+        handleFailed('moves');
+      }
     }
 
     updateHUD();
@@ -311,11 +338,13 @@
     dom.resultCard.classList.remove('is-fail');
     dom.completeBadge.textContent = isLast ? 'Course Complete' : 'Room Cleared';
     dom.completeTitle.textContent = isLast ? 'All Rooms Conquered' : lvlDef.title + ' Cleared';
-    const timeNote = app.state.timeLimit !== null
+    const extraNote = app.state.timeLimit !== null
       ? ` with ${app.state.timeLeft.toFixed(1)}s left`
-      : ' — no rush, nice control';
+      : app.state.moveLimit !== null
+        ? ` (${app.state.movesLeft} move${app.state.movesLeft === 1 ? '' : 's'} to spare)`
+        : ' — no rush, nice control';
     dom.completeSummary.textContent =
-      `Placed in ${app.state.pushes} push${app.state.pushes === 1 ? '' : 'es'} and ${app.state.steps} step${app.state.steps === 1 ? '' : 's'}${timeNote}.`;
+      `Placed in ${app.state.pushes} push${app.state.pushes === 1 ? '' : 'es'} and ${app.state.steps} step${app.state.steps === 1 ? '' : 's'}${extraNote}.`;
     dom.btnReplay.hidden = false;
     dom.btnReplay.textContent = 'Replay';
     dom.btnNext.textContent = isLast ? 'Back to Room 01' : 'Next Room';
@@ -331,14 +360,21 @@
       dom.completeBadge.textContent = 'Tagged';
       dom.completeTitle.textContent = 'Caught by a Blocker';
       dom.completeSummary.textContent = 'Read the pulsing arrow on the next rail tile and slip past between beats.';
+      dom.btnReplay.textContent = 'Room 01';
+    } else if (reason === 'moves') {
+      sound.playTimeout();
+      dom.completeBadge.textContent = 'Out of Moves';
+      dom.completeTitle.textContent = 'Move Budget Spent';
+      dom.completeSummary.textContent = `Placed ${app.state.onGoalCount}/${app.state.level.goals.size} blocks within ${app.state.moveLimit} moves. Undo (Z) to trim wasted steps or retry.`;
+      dom.btnReplay.textContent = 'Undo (Z)';
     } else {
       sound.playTimeout();
       dom.completeBadge.textContent = "Time's Up";
       dom.completeTitle.textContent = 'Out of Time';
       dom.completeSummary.textContent = `Placed ${app.state.onGoalCount}/${app.state.level.goals.size} blocks before the clock hit zero. Plan safe lanes and retry.`;
+      dom.btnReplay.textContent = 'Room 01';
     }
     dom.btnReplay.hidden = false;
-    dom.btnReplay.textContent = 'Room 01';
     dom.btnNext.textContent = 'Retry (R)';
     dom.completeOverlay.hidden = false;
     updateTimerUI();
@@ -414,7 +450,14 @@
     dom.statPlaced.textContent = `${app.state.onGoalCount}/${total}`;
     dom.statPushes.textContent = String(app.state.pushes);
     dom.statSteps.textContent = String(app.state.steps);
-    dom.btnUndo.disabled = app.state.failed || app.state.history.length === 0;
+    const hasMoves = app.state.moveLimit !== null;
+    dom.statMovesWrap.hidden = !hasMoves;
+    if (hasMoves) {
+      dom.statMovesLeft.textContent = String(app.state.movesLeft);
+      dom.statMovesWrap.classList.toggle('is-warn', app.state.movesLeft <= 6 && app.state.movesLeft > 3);
+      dom.statMovesWrap.classList.toggle('is-urgent', app.state.movesLeft <= 3);
+    }
+    dom.btnUndo.disabled = (app.state.failed && app.state.failed !== 'moves') || app.state.history.length === 0;
     dom.btnReset.disabled =
       app.state.steps === 0 &&
       !app.state.solved &&
@@ -433,6 +476,11 @@
       dom.statusBanner.classList.add('is-stuck');
       dom.statusBadge.textContent = 'Tagged';
       dom.statusText.textContent = 'Caught by a moving blocker. Press R or Enter to retry.';
+    } else if (app.state.failed === 'moves') {
+      dom.statusBanner.classList.add('is-stuck');
+      dom.statusBadge.textContent = 'No Moves';
+      dom.statusText.textContent = 'Move budget spent. Press Z to step back or R to retry.';
+      dom.btnBannerUndo.hidden = false;
     } else if (app.state.failed === 'timeout') {
       dom.statusBanner.classList.add('is-stuck');
       dom.statusBadge.textContent = "Time's Up";
@@ -463,6 +511,9 @@
       dom.statusText.textContent = app.state.timerActive
         ? app.state.level.def.stuckTip
         : `Clock (${app.state.timeLimit}s) starts on your first move. ${prepHint}`;
+    } else if (app.state.moveLimit !== null) {
+      dom.statusBadge.textContent = `${app.state.movesLeft} Left`;
+      dom.statusText.textContent = app.state.level.def.stuckTip;
     } else {
       dom.statusBadge.textContent = 'No Timer';
       dom.statusText.textContent = app.state.level.def.stuckTip;
@@ -476,11 +527,15 @@
     if (!app.state.level.floors.has(targetK)) return null;
     if (app.state.boxes.some((b) => b.x === targetX && b.y === targetY)) return null;
     if (Engine.hasBlockerAt(app.state, targetX, targetY)) return null;
+    if (Engine.isBarrierRaised(app.state, targetX, targetY)) return null;
     if (start.x === targetX && start.y === targetY) return null;
 
     const blocked = new Set([
       ...app.state.boxes.map((b) => Engine.key(b.x, b.y)),
       ...app.state.blockers.map((blk) => Engine.key(blk.x, blk.y)),
+      ...app.state.level.barriers
+        .filter((bar) => Engine.isBarrierRaised(app.state, bar.x, bar.y))
+        .map((bar) => Engine.key(bar.x, bar.y)),
     ]);
     const queue = [{ x: start.x, y: start.y }];
     const cameFrom = new Map();
@@ -1564,6 +1619,85 @@
     }
   }
 
+  function drawSwitchesAndBarriers(t) {
+    const { level } = app.state;
+    const pulse = 0.55 + 0.35 * Math.sin(app.time * 4.2);
+
+    // Floor diamond switches
+    for (const sw of level.switches) {
+      const cx = app.originX + (sw.x + 0.5) * t;
+      const cy = app.originY + (sw.y + 0.5) * t;
+      const r = t * 0.24;
+      const isPhase1 = app.state.phase === 1;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(Math.PI / 4);
+      roundedRectPath(-r, -r, r * 2, r * 2, Math.max(3, t * 0.06));
+      ctx.fillStyle = isPhase1 ? 'rgba(245, 185, 71, 0.28)' : 'rgba(43, 217, 192, 0.28)';
+      ctx.fill();
+      ctx.strokeStyle = isPhase1 ? '#f5b947' : '#2bd9c0';
+      ctx.lineWidth = Math.max(2, t * 0.048);
+      ctx.stroke();
+
+      const ir = r * 0.45;
+      ctx.fillStyle = isPhase1 ? `rgba(255, 224, 148, ${0.7 + pulse * 0.25})` : `rgba(148, 250, 232, ${0.7 + pulse * 0.25})`;
+      ctx.fillRect(-ir, -ir, ir * 2, ir * 2);
+      ctx.restore();
+    }
+
+    // Retractable floor barriers (phase 0 = teal solid, phase 1 = amber solid)
+    for (const bar of level.barriers) {
+      const px = app.originX + bar.x * t;
+      const py = app.originY + bar.y * t;
+      const raised = Engine.isBarrierRaised(app.state, bar.x, bar.y);
+      const isAmber = bar.phase === 1;
+      const pad = t * 0.09;
+
+      ctx.save();
+      if (raised) {
+        roundedRectPath(px + pad, py + pad + 2, t - pad * 2, t - pad * 2, Math.max(5, t * 0.14));
+        ctx.fillStyle = 'rgba(12, 24, 38, 0.34)';
+        ctx.fill();
+
+        const g = ctx.createLinearGradient(px, py, px + t, py + t);
+        if (isAmber) {
+          g.addColorStop(0, '#ffd480');
+          g.addColorStop(1, '#c87818');
+        } else {
+          g.addColorStop(0, '#72f0dc');
+          g.addColorStop(1, '#188f7e');
+        }
+        roundedRectPath(px + pad, py + pad, t - pad * 2, t - pad * 2, Math.max(5, t * 0.14));
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = Math.max(1.8, t * 0.036);
+        ctx.stroke();
+
+        // Cross-bars signaling locked pathway
+        ctx.strokeStyle = isAmber ? 'rgba(92, 48, 6, 0.65)' : 'rgba(8, 64, 56, 0.65)';
+        ctx.lineWidth = Math.max(2, t * 0.045);
+        ctx.beginPath();
+        ctx.moveTo(px + t * 0.28, py + t * 0.28);
+        ctx.lineTo(px + t * 0.72, py + t * 0.72);
+        ctx.moveTo(px + t * 0.72, py + t * 0.28);
+        ctx.lineTo(px + t * 0.28, py + t * 0.72);
+        ctx.stroke();
+      } else {
+        // Recessed open-pathway frame showing it will rise on switch flip
+        ctx.setLineDash([4, 4]);
+        roundedRectPath(px + pad + 2, py + pad + 2, t - (pad + 2) * 2, t - (pad + 2) * 2, Math.max(4, t * 0.12));
+        ctx.fillStyle = isAmber ? 'rgba(245, 185, 71, 0.11)' : 'rgba(43, 217, 192, 0.11)';
+        ctx.fill();
+        ctx.strokeStyle = isAmber ? 'rgba(214, 146, 36, 0.62)' : 'rgba(28, 168, 148, 0.62)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    }
+  }
+
   function render() {
     ctx.clearRect(0, 0, app.viewW, app.viewH);
     const level = app.state.level;
@@ -1603,6 +1737,7 @@
       }
     }
 
+    drawSwitchesAndBarriers(t);
     drawAxisGrooves(t);
     drawBlockerTracks(t);
     drawGuides(t);
@@ -1853,7 +1988,9 @@
   dom.btnZones.addEventListener('click', toggleDangerZones);
   dom.btnSound.addEventListener('click', toggleSound);
   dom.btnReplay.addEventListener('click', () => {
-    if (app.state.failed) {
+    if (app.state.failed === 'moves') {
+      doUndo();
+    } else if (app.state.failed) {
       loadLevel(0);
     } else {
       dom.completeOverlay.hidden = true;

@@ -560,6 +560,71 @@
     },
     {
       id: 21,
+      tier: 'gates',
+      shortTitle: 'Phase Switch',
+      title: 'Phase Switch',
+      lesson: 'Stepping on the diamond switch flips teal and amber floor barriers — altering which pathway is open.',
+      stuckTip: 'Only one lane opens at a time. Flip the switch to route each ice block safely into its target zone.',
+      grid: [
+        '###########',
+        '#...#.....#',
+        '#.B.....G.#',
+        '#P..#.#...#',
+        '#.B.....G.#',
+        '#...#.....#',
+        '###########',
+      ],
+      switches: [
+        { x: 2, y: 3 },
+      ],
+      barriers: [
+        { x: 4, y: 2, phase: 0 },
+        { x: 4, y: 4, phase: 1 },
+      ],
+      guides: [],
+      calloutCells: [
+        { x: 1, y: 1, label: 'Corner trap' },
+        { x: 9, y: 1, label: 'Corner trap' },
+      ],
+    },
+    {
+      id: 22,
+      tier: 'gates',
+      shortTitle: 'Shifting Zones',
+      title: 'Shifting Zones',
+      lesson: 'Two switches flip alternating teal and amber barriers while you match Circle and Diamond blocks to their target zones.',
+      stuckTip: 'Stage each block before toggling the switch — raised barriers stay safely down if someone stands on them.',
+      grid: [
+        '############',
+        '#...#..#...#',
+        '#.B......G.#',
+        '#P..#..#...#',
+        '#.B......G.#',
+        '#...#..#...#',
+        '############',
+      ],
+      zones: {
+        cyan: { box: [2, 2], goal: [9, 4] },
+        amber: { box: [2, 4], goal: [9, 2] },
+      },
+      switches: [
+        { x: 2, y: 3 },
+        { x: 6, y: 3 },
+      ],
+      barriers: [
+        { x: 4, y: 2, phase: 0 },
+        { x: 7, y: 4, phase: 0 },
+        { x: 4, y: 4, phase: 1 },
+        { x: 7, y: 2, phase: 1 },
+      ],
+      guides: [],
+      calloutCells: [
+        { x: 10, y: 1, label: 'Corner trap' },
+        { x: 10, y: 5, label: 'Corner trap' },
+      ],
+    },
+    {
+      id: 23,
       tier: 'training',
       shortTitle: 'First Push',
       title: 'First Push',
@@ -585,7 +650,7 @@
       ],
     },
     {
-      id: 22,
+      id: 24,
       tier: 'training',
       shortTitle: 'Wall Pin',
       title: 'Wall Pin',
@@ -606,7 +671,7 @@
       ],
     },
     {
-      id: 23,
+      id: 25,
       tier: 'training',
       shortTitle: 'Walk Around',
       title: 'Walk Around',
@@ -628,7 +693,7 @@
       ],
     },
     {
-      id: 24,
+      id: 26,
       tier: 'training',
       shortTitle: 'Ice Pair',
       title: 'Ice Pair',
@@ -649,7 +714,7 @@
       ],
     },
     {
-      id: 25,
+      id: 27,
       tier: 'training',
       shortTitle: 'Sidestep',
       title: 'Sidestep',
@@ -672,7 +737,7 @@
       ],
     },
     {
-      id: 26,
+      id: 28,
       tier: 'training',
       shortTitle: 'Block Weave',
       title: 'Block Weave',
@@ -693,7 +758,7 @@
       ],
     },
     {
-      id: 27,
+      id: 29,
       tier: 'training',
       shortTitle: 'Glacier Maze',
       title: 'Glacier Maze',
@@ -717,7 +782,7 @@
       ],
     },
     {
-      id: 28,
+      id: 30,
       tier: 'training',
       shortTitle: 'Order Lock',
       title: 'Order Lock',
@@ -745,7 +810,7 @@
       ],
     },
     {
-      id: 29,
+      id: 31,
       tier: 'training',
       shortTitle: 'Sanctuary',
       title: 'Quiet Sanctuary',
@@ -764,11 +829,11 @@
       calloutCells: [],
     },
     {
-      id: 30,
+      id: 32,
       tier: 'moves',
       shortTitle: 'Crisp Steps',
       title: 'Crisp Steps',
-      moveLimit: 20,
+      moveLimit: 18,
       lesson: 'Limited moves! Every step and push counts — reach both pedestals cleanly with no wasted turns.',
       stuckTip: 'Take your time thinking before stepping (no timer). Use Z to step back and try a tighter line.',
       grid: [
@@ -788,11 +853,11 @@
       ],
     },
     {
-      id: 31,
+      id: 33,
       tier: 'moves',
       shortTitle: 'Exact Line',
       title: 'Exact Line',
-      moveLimit: 40,
+      moveLimit: 30,
       lesson: 'Three ice blocks and a strict move budget. Plan every detour and avoid pinning a block before committing.',
       stuckTip: 'Walk efficiently between blocks and use Z anytime to shave off wasted steps.',
       grid: [
@@ -812,7 +877,7 @@
       ],
     },
     {
-      id: 32,
+      id: 34,
       tier: 'timed',
       shortTitle: 'Beat Clock',
       title: 'Beat the Clock',
@@ -837,7 +902,7 @@
       ],
     },
     {
-      id: 33,
+      id: 35,
       tier: 'timed',
       shortTitle: 'Cold Sprint',
       title: 'Cold Sprint',
@@ -861,7 +926,7 @@
       ],
     },
     {
-      id: 34,
+      id: 36,
       tier: 'escalation',
       shortTitle: 'Patrol Gate',
       title: 'Patrol Gate',
@@ -899,7 +964,7 @@
       ],
     },
     {
-      id: 35,
+      id: 37,
       tier: 'escalation',
       shortTitle: 'Twin Rails',
       title: 'Twin Rails',
@@ -949,7 +1014,7 @@
       ],
     },
     {
-      id: 36,
+      id: 38,
       tier: 'escalation',
       shortTitle: 'Crossfire',
       title: 'Crossfire',
@@ -1005,7 +1070,7 @@
       ],
     },
     {
-      id: 37,
+      id: 39,
       tier: 'escalation',
       shortTitle: 'Gauntlet',
       title: 'Glacier Gauntlet',

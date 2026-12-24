@@ -178,12 +178,21 @@
       }
     }
 
+    const switches = (levelDef.switches || []).map((s) => ({ x: s.x, y: s.y }));
+    const barriers = (levelDef.barriers || []).map((b) => ({ x: b.x, y: b.y, phase: b.phase ? 1 : 0 }));
+    const switchSet = new Set(switches.map((s) => key(s.x, s.y)));
+    const barrierMap = new Map(barriers.map((b) => [key(b.x, b.y), b]));
+
     return {
       def: levelDef,
       pushAxis,
       horizontalOnly,
       hasZones,
       goalZones,
+      switches,
+      switchSet,
+      barriers,
+      barrierMap,
       width,
       height,
       walls,
@@ -420,6 +429,16 @@
     return false;
   }
 
+  function isBarrierRaised(state, x, y) {
+    const bar = state.level.barrierMap.get(key(x, y));
+    if (!bar) return false;
+    if (bar.phase !== state.phase) return false;
+    // Stay safely retracted if player or any ice block currently occupies this tile
+    if (state.player.x === x && state.player.y === y) return false;
+    if (state.boxes.some((b) => b.x === x && b.y === y)) return false;
+    return true;
+  }
+
   function createState(levelDef) {
     const level = parseLevel(levelDef);
     const boxes = cloneBoxes(level.initialBoxes);
@@ -432,6 +451,7 @@
       facing: { dx: 1, dy: 0 },
       boxes,
       blockers: createBlockers(levelDef),
+      phase: 0,
       steps: 0,
       pushes: 0,
       history: [],
@@ -476,6 +496,11 @@
       return { moved: false, reason: 'blocker' };
     }
 
+    if (isBarrierRaised(state, nx, ny)) {
+      state.lastEvent = { type: 'bump', dx, dy, barrier: true };
+      return { moved: false, reason: 'barrier' };
+    }
+
     const boxIdx = state.boxes.findIndex((b) => b.x === nx && b.y === ny);
     let pushedBox = null;
 
@@ -490,9 +515,10 @@
       const blockedByWall = !level.floors.has(bk);
       const blockedByBox = state.boxes.some((b) => b.x === bx && b.y === by);
       const blockedByBlocker = hasBlockerAt(state, bx, by);
-      if (blockedByWall || blockedByBox || blockedByBlocker) {
-        state.lastEvent = { type: 'bump', dx, dy, boxId: state.boxes[boxIdx].id, blocker: blockedByBlocker };
-        return { moved: false, reason: blockedByBlocker ? 'blocker' : blockedByBox ? 'box' : 'wall' };
+      const blockedByBarrier = isBarrierRaised(state, bx, by);
+      if (blockedByWall || blockedByBox || blockedByBlocker || blockedByBarrier) {
+        state.lastEvent = { type: 'bump', dx, dy, boxId: state.boxes[boxIdx].id, blocker: blockedByBlocker, barrier: blockedByBarrier };
+        return { moved: false, reason: blockedByBarrier ? 'barrier' : blockedByBlocker ? 'blocker' : blockedByBox ? 'box' : 'wall' };
       }
 
       // Save snapshot for unlimited undo
@@ -500,6 +526,7 @@
         player: { x: state.player.x, y: state.player.y },
         facing: { dx: state.facing.dx, dy: state.facing.dy },
         boxes: cloneBoxes(state.boxes),
+        phase: state.phase,
         steps: state.steps,
         pushes: state.pushes,
       });
@@ -523,6 +550,11 @@
       state.pushes += 1;
       state.player.x = nx;
       state.player.y = ny;
+      let toggledPhase = false;
+      if (level.switchSet.has(nk)) {
+        state.phase = state.phase === 0 ? 1 : 0;
+        toggledPhase = true;
+      }
       state.steps += 1;
       if (state.moveLimit !== null) {
         state.movesLeft = Math.max(0, state.moveLimit - state.steps);
@@ -544,6 +576,7 @@
         pushedBox,
         newDeadlock,
         deadlockReason,
+        toggledPhase,
         solved: state.solved,
         failed: state.failed,
       };
@@ -555,11 +588,17 @@
       player: { x: state.player.x, y: state.player.y },
       facing: { dx: state.facing.dx, dy: state.facing.dy },
       boxes: cloneBoxes(state.boxes),
+      phase: state.phase,
       steps: state.steps,
       pushes: state.pushes,
     });
     state.player.x = nx;
     state.player.y = ny;
+    let toggledPhase = false;
+    if (level.switchSet.has(nk)) {
+      state.phase = state.phase === 0 ? 1 : 0;
+      toggledPhase = true;
+    }
     state.steps += 1;
     if (state.moveLimit !== null) {
       state.movesLeft = Math.max(0, state.moveLimit - state.steps);
@@ -567,8 +606,8 @@
         state.failed = 'moves';
       }
     }
-    state.lastEvent = { type: 'step', dx, dy, failed: state.failed };
-    return { moved: true, pushed: false, type: 'step', dx, dy, failed: state.failed };
+    state.lastEvent = { type: 'step', dx, dy, toggledPhase, failed: state.failed };
+    return { moved: true, pushed: false, type: 'step', dx, dy, toggledPhase, failed: state.failed };
   }
 
   function undo(state) {
@@ -585,6 +624,7 @@
     state.player = prev.player;
     state.facing = prev.facing;
     state.boxes = prev.boxes;
+    state.phase = typeof prev.phase === 'number' ? prev.phase : 0;
     state.steps = prev.steps;
     state.pushes = prev.pushes;
     state.failed = null;
@@ -613,6 +653,7 @@
     state.facing = { dx: 1, dy: 0 };
     state.boxes = cloneBoxes(state.level.initialBoxes);
     state.blockers = createBlockers(state.level.def);
+    state.phase = 0;
     state.steps = 0;
     state.pushes = 0;
     state.history = [];
@@ -748,7 +789,8 @@
     const blocked =
       !level.floors.has(tk) ||
       state.boxes.some((b) => b.x === tx && b.y === ty) ||
-      hasBlockerAt(state, tx, ty);
+      hasBlockerAt(state, tx, ty) ||
+      isBarrierRaised(state, tx, ty);
     if (blocked) {
       return { boxId: box.id, toX: tx, toY: ty, blocked: true, landsOnGoal: false, wouldDeadlock: false, deadlockReason: null };
     }
@@ -788,6 +830,7 @@
     getOpenPushDirections,
     previewPush,
     hasBlockerAt,
+    isBarrierRaised,
     isGoalMatch,
     isWrongZone,
   };

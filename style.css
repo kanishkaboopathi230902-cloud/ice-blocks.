@@ -431,6 +431,12 @@ body {
   border-radius: 50%;
 }
 
+.swatch-switch {
+  background: linear-gradient(135deg, #2bd9c0, #f5b947);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  transform: rotate(45deg) scale(0.84);
+}
+
 .swatch-gate {
   background: linear-gradient(135deg, #6f94b2, #2b4257);
   border: 1px solid rgba(155, 224, 255, 0.9);
