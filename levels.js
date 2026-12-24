@@ -142,6 +142,51 @@
     {
       id: 6,
       tier: 'training',
+      shortTitle: 'Shared Lane',
+      title: 'Shared Lane',
+      lesson: 'Both ice blocks share the single doorway at the center. Keep the crossing clear so the second block can pass through.',
+      stuckTip: 'Never park a block inside the doorway or right outside it — push each block fully past the junction before bringing the next.',
+      grid: [
+        '##########',
+        '#....#...#',
+        '#..B.#..G#',
+        '#.P......#',
+        '#..B.#..G#',
+        '#....#...#',
+        '##########',
+      ],
+      guides: [],
+      calloutCells: [
+        { x: 1, y: 1, label: 'Corner trap' },
+        { x: 6, y: 1, label: 'Corner trap' },
+        { x: 6, y: 5, label: 'Corner trap' },
+      ],
+    },
+    {
+      id: 7,
+      tier: 'training',
+      shortTitle: 'Traffic Flow',
+      title: 'Traffic Flow',
+      lesson: 'Three ice blocks share one junction. Place the farthest pedestals first so closer blocks never plug the path.',
+      stuckTip: 'Think one block ahead: clear the center tile before routing the next block toward its goal.',
+      grid: [
+        '###########',
+        '#....#....#',
+        '#..B.#..G.#',
+        '#.P.B..G..#',
+        '#..B.#..G.#',
+        '#....#....#',
+        '###########',
+      ],
+      guides: [],
+      calloutCells: [
+        { x: 9, y: 1, label: 'Corner trap' },
+        { x: 9, y: 5, label: 'Corner trap' },
+      ],
+    },
+    {
+      id: 8,
+      tier: 'training',
       shortTitle: 'First Push',
       title: 'First Push',
       lesson: 'Push ice blocks onto the glowing pedestals. You cannot pull — avoid corners and dead walls.',
@@ -166,7 +211,7 @@
       ],
     },
     {
-      id: 7,
+      id: 9,
       tier: 'training',
       shortTitle: 'Wall Pin',
       title: 'Wall Pin',
@@ -187,7 +232,7 @@
       ],
     },
     {
-      id: 8,
+      id: 10,
       tier: 'training',
       shortTitle: 'Walk Around',
       title: 'Walk Around',
@@ -209,7 +254,7 @@
       ],
     },
     {
-      id: 9,
+      id: 11,
       tier: 'training',
       shortTitle: 'Ice Pair',
       title: 'Ice Pair',
@@ -230,7 +275,7 @@
       ],
     },
     {
-      id: 10,
+      id: 12,
       tier: 'training',
       shortTitle: 'Sanctuary',
       title: 'Quiet Sanctuary',
@@ -249,7 +294,7 @@
       calloutCells: [],
     },
     {
-      id: 11,
+      id: 13,
       tier: 'escalation',
       shortTitle: 'Patrol Gate',
       title: 'Patrol Gate',
@@ -287,7 +332,7 @@
       ],
     },
     {
-      id: 12,
+      id: 14,
       tier: 'escalation',
       shortTitle: 'Twin Rails',
       title: 'Twin Rails',
@@ -337,7 +382,7 @@
       ],
     },
     {
-      id: 13,
+      id: 15,
       tier: 'escalation',
       shortTitle: 'Crossfire',
       title: 'Crossfire',
@@ -393,7 +438,7 @@
       ],
     },
     {
-      id: 14,
+      id: 16,
       tier: 'escalation',
       shortTitle: 'Gauntlet',
       title: 'Glacier Gauntlet',

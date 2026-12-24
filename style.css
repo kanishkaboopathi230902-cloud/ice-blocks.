@@ -131,8 +131,15 @@ body {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+
+.level-strip::-webkit-scrollbar {
+  display: none;
 }
 
 .level-divider {
