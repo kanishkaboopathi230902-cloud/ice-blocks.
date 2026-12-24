@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Glacier Lab — Ice Block Pushing</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="ambient-snow" aria-hidden="true"></div>
+
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div class="brand-text">
+          <h1>Glacier Lab</h1>
+          <p class="subtitle">Ice Block Training · Take your time</p>
+        </div>
+      </div>
+
+      <nav class="level-strip" aria-label="Training rooms" id="level-strip"></nav>
+
+      <div class="stats" aria-label="Progress counters">
+        <div class="stat">
+          <span class="stat-label">Placed</span>
+          <span class="stat-value" id="stat-placed">0/2</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Pushes</span>
+          <span class="stat-value" id="stat-pushes">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Steps</span>
+          <span class="stat-value" id="stat-steps">0</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="stage-frame">
+      <div class="stage-meta">
+        <div class="room-heading">
+          <span class="room-pill" id="room-pill">01</span>
+          <h2 id="room-title">First Push</h2>
+        </div>
+        <p class="room-lesson" id="room-lesson">
+          Push ice blocks onto the glowing pedestals. You cannot pull — avoid corners and dead walls.
+        </p>
+      </div>
+
+      <div class="canvas-wrap" id="canvas-wrap">
+        <canvas id="game-canvas" width="900" height="580" aria-label="Ice block training board"></canvas>
+
+        <div class="complete-overlay" id="complete-overlay" hidden>
+          <div class="complete-card" role="dialog" aria-labelledby="complete-title">
+            <div class="complete-badge" id="complete-badge">Room Cleared</div>
+            <h3 id="complete-title">Smooth Pushing</h3>
+            <p id="complete-summary">Completed in 6 pushes and 11 steps.</p>
+            <div class="complete-actions">
+              <button type="button" class="btn btn-secondary" id="btn-replay">Replay</button>
+              <button type="button" class="btn btn-primary" id="btn-next">Next Room</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="bottom-bar">
+        <div class="status-banner" id="status-banner" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span class="status-badge" id="status-badge">Ready</span>
+          <span class="status-text" id="status-text">Use arrow keys or WASD, or tap tiles to move.</span>
+          <button type="button" class="inline-undo" id="btn-banner-undo" hidden>Undo (Z)</button>
+        </div>
+
+        <div class="controls" aria-label="Game controls">
+          <button type="button" class="btn btn-control" id="btn-undo" title="Undo last move (Z)">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5L3.5 9.5 8 14M4 9.5h7.5a4.5 4.5 0 0 1 0 9H10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Undo</span>
+            <kbd>Z</kbd>
+          </button>
+          <button type="button" class="btn btn-control" id="btn-reset" title="Reset room (R)">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.76-4.24M16 4v4h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Reset</span>
+            <kbd>R</kbd>
+          </button>
+          <button type="button" class="btn btn-control" id="btn-zones" aria-pressed="false" title="Highlight permanently stuck tiles (H)">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.2l7 12.2H3L10 3.2zM10 8v3.6M10 13.8h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Stuck Zones</span>
+            <kbd>H</kbd>
+          </button>
+          <button type="button" class="btn btn-control btn-icon" id="btn-sound" aria-pressed="true" aria-label="Toggle sound" title="Toggle sound (M)">
+            <svg id="icon-sound-on" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7.5H7l4-3.5v12l-4-3.5H3.5v-5zM14 7a4 4 0 0 1 0 6M16.2 4.8a7 7 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <svg id="icon-sound-off" viewBox="0 0 20 20" aria-hidden="true" hidden><path d="M3.5 7.5H7l4-3.5v12l-4-3.5H3.5v-5zM14 7.5l4 5M18 7.5l-4 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </footer>
+    </section>
+
+    <div class="dpad" aria-label="Directional controls">
+      <button type="button" class="dpad-btn dpad-up" data-dir="up" aria-label="Move up">▲</button>
+      <button type="button" class="dpad-btn dpad-left" data-dir="left" aria-label="Move left">◀</button>
+      <button type="button" class="dpad-btn dpad-down" data-dir="down" aria-label="Move down">▼</button>
+      <button type="button" class="dpad-btn dpad-right" data-dir="right" aria-label="Move right">▶</button>
+    </div>
+  </main>
+
+  <script src="levels.js"></script>
+  <script src="engine.js"></script>
+  <script src="audio.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,429 @@
+/* Pure, headless game engine for the ice-block pushing training game.
+ * - Single-tile ice block pushing (no pulling, no time pressure)
+ * - Full unlimited undo history
+ * - Exact simple-deadlock square precomputation (reverse-pull BFS from pedestals)
+ * - Sound runtime deadlock detector: corner, dead_wall, wall_pair, cluster
+ */
+(function (root) {
+  'use strict';
+
+  const DIRS = [
+    { name: 'up', dx: 0, dy: -1 },
+    { name: 'down', dx: 0, dy: 1 },
+    { name: 'left', dx: -1, dy: 0 },
+    { name: 'right', dx: 1, dy: 0 },
+  ];
+
+  const DEADLOCK_COPY = {
+    corner: {
+      badge: 'Corner Lock',
+      message: 'Pinned in a corner — there is no side left to push from. Press Z to undo.',
+    },
+    dead_wall: {
+      badge: 'Wall Pin',
+      message: 'Flush against a bare wall with no pedestal along it. Press Z to undo.',
+    },
+    wall_pair: {
+      badge: 'Frozen Pair',
+      message: 'Two blocks pressed together along a wall lock each other in place. Press Z to undo.',
+    },
+    cluster: {
+      badge: '2×2 Freeze',
+      message: 'Four walls and blocks form a solid square that can never shift. Press Z to undo.',
+    },
+  };
+
+  function key(x, y) {
+    return `${x},${y}`;
+  }
+
+  function parseKey(k) {
+    const idx = k.indexOf(',');
+    return { x: Number(k.slice(0, idx)), y: Number(k.slice(idx + 1)) };
+  }
+
+  function parseLevel(levelDef) {
+    const grid = levelDef.grid;
+    const height = grid.length;
+    const width = Math.max(...grid.map((r) => r.length));
+    const walls = new Set();
+    const floors = new Set();
+    const goals = new Set();
+    const boxes = [];
+    let player = { x: 0, y: 0 };
+
+    for (let y = 0; y < height; y++) {
+      const row = grid[y];
+      for (let x = 0; x < width; x++) {
+        const ch = x < row.length ? row[x] : ' ';
+        const k = key(x, y);
+        if (ch === '#') {
+          walls.add(k);
+        } else if (ch === ' ') {
+          continue;
+        } else {
+          floors.add(k);
+          if (ch === 'G') {
+            goals.add(k);
+          } else if (ch === 'B') {
+            boxes.push({ id: boxes.length, x, y });
+          } else if (ch === '*') {
+            goals.add(k);
+            boxes.push({ id: boxes.length, x, y });
+          } else if (ch === 'P') {
+            player = { x, y };
+          } else if (ch === '+') {
+            goals.add(k);
+            player = { x, y };
+          }
+        }
+      }
+    }
+
+    const deadSquares = computeDeadSquares(floors, goals);
+    const deadReasons = new Map();
+    for (const dk of deadSquares) {
+      const { x, y } = parseKey(dk);
+      const up = walls.has(key(x, y - 1));
+      const down = walls.has(key(x, y + 1));
+      const left = walls.has(key(x - 1, y));
+      const right = walls.has(key(x + 1, y));
+      deadReasons.set(dk, (up || down) && (left || right) ? 'corner' : 'dead_wall');
+    }
+
+    return {
+      def: levelDef,
+      width,
+      height,
+      walls,
+      floors,
+      goals,
+      deadSquares,
+      deadReasons,
+      initialPlayer: player,
+      initialBoxes: boxes,
+    };
+  }
+
+  /**
+   * Reverse-pull BFS from every target pedestal assuming no other boxes exist.
+   * Any floor tile NOT reached can NEVER hold a box that reaches a pedestal.
+   */
+  function computeDeadSquares(floors, goals) {
+    const alive = new Set();
+    const queue = [];
+    for (const gk of goals) {
+      alive.add(gk);
+      queue.push(parseKey(gk));
+    }
+    let head = 0;
+    while (head < queue.length) {
+      const { x: bx, y: by } = queue[head++];
+      for (const { dx, dy } of DIRS) {
+        const prevB = key(bx - dx, by - dy);
+        const prevP = key(bx - 2 * dx, by - 2 * dy);
+        if (floors.has(prevB) && floors.has(prevP) && !alive.has(prevB)) {
+          alive.add(prevB);
+          queue.push({ x: bx - dx, y: by - dy });
+        }
+      }
+    }
+    const dead = new Set();
+    for (const fk of floors) {
+      if (!alive.has(fk)) {
+        dead.add(fk);
+      }
+    }
+    return dead;
+  }
+
+  function detectDeadlocks(level, boxes) {
+    const boxMap = new Map();
+    for (const b of boxes) {
+      boxMap.set(key(b.x, b.y), b);
+    }
+
+    // boxId -> reason string
+    const stuck = new Map();
+
+    // 1. Simple dead squares (corner or bare dead wall)
+    for (const b of boxes) {
+      const k = key(b.x, b.y);
+      if (!level.goals.has(k) && level.deadSquares.has(k)) {
+        stuck.set(b.id, level.deadReasons.get(k) || 'corner');
+      }
+    }
+
+    // 2. Adjacent pair flush against the same wall (wall_pair)
+    for (const b of boxes) {
+      const bk = key(b.x, b.y);
+      // Horizontal pair flush against top or bottom wall
+      const rightK = key(b.x + 1, b.y);
+      if (boxMap.has(rightK)) {
+        const nb = boxMap.get(rightK);
+        const sameTop = level.walls.has(key(b.x, b.y - 1)) && level.walls.has(key(b.x + 1, b.y - 1));
+        const sameBot = level.walls.has(key(b.x, b.y + 1)) && level.walls.has(key(b.x + 1, b.y + 1));
+        if (sameTop || sameBot) {
+          if (!level.goals.has(bk) || !level.goals.has(rightK)) {
+            if (!level.goals.has(bk) && !stuck.has(b.id)) stuck.set(b.id, 'wall_pair');
+            if (!level.goals.has(rightK) && !stuck.has(nb.id)) stuck.set(nb.id, 'wall_pair');
+          }
+        }
+      }
+      // Vertical pair flush against left or right wall
+      const downK = key(b.x, b.y + 1);
+      if (boxMap.has(downK)) {
+        const nb = boxMap.get(downK);
+        const sameLeft = level.walls.has(key(b.x - 1, b.y)) && level.walls.has(key(b.x - 1, b.y + 1));
+        const sameRight = level.walls.has(key(b.x + 1, b.y)) && level.walls.has(key(b.x + 1, b.y + 1));
+        if (sameLeft || sameRight) {
+          if (!level.goals.has(bk) || !level.goals.has(downK)) {
+            if (!level.goals.has(bk) && !stuck.has(b.id)) stuck.set(b.id, 'wall_pair');
+            if (!level.goals.has(downK) && !stuck.has(nb.id)) stuck.set(nb.id, 'wall_pair');
+          }
+        }
+      }
+    }
+
+    // 3. General 2x2 freeze cluster of walls + boxes
+    const checkedOrigins = new Set();
+    for (const b of boxes) {
+      const origins = [
+        [b.x - 1, b.y - 1],
+        [b.x, b.y - 1],
+        [b.x - 1, b.y],
+        [b.x, b.y],
+      ];
+      for (const [ox, oy] of origins) {
+        const ok = key(ox, oy);
+        if (checkedOrigins.has(ok)) continue;
+        checkedOrigins.add(ok);
+        const coords = [
+          key(ox, oy),
+          key(ox + 1, oy),
+          key(ox, oy + 1),
+          key(ox + 1, oy + 1),
+        ];
+        if (coords.every((c) => level.walls.has(c) || boxMap.has(c))) {
+          const clusterBoxes = coords.filter((c) => boxMap.has(c)).map((c) => boxMap.get(c));
+          if (clusterBoxes.some((cb) => !level.goals.has(key(cb.x, cb.y)))) {
+            for (const cb of clusterBoxes) {
+              if (!level.goals.has(key(cb.x, cb.y)) && !stuck.has(cb.id)) {
+                stuck.set(cb.id, 'cluster');
+              }
+            }
+          }
+        }
+      }
+    }
+
+    return stuck;
+  }
+
+  function cloneBoxes(boxes) {
+    return boxes.map((b) => ({ id: b.id, x: b.x, y: b.y }));
+  }
+
+  function isSolved(level, boxes) {
+    for (const b of boxes) {
+      if (!level.goals.has(key(b.x, b.y))) return false;
+    }
+    return true;
+  }
+
+  function countOnGoal(level, boxes) {
+    let n = 0;
+    for (const b of boxes) {
+      if (level.goals.has(key(b.x, b.y))) n++;
+    }
+    return n;
+  }
+
+  function createState(levelDef) {
+    const level = parseLevel(levelDef);
+    const boxes = cloneBoxes(level.initialBoxes);
+    const stuck = detectDeadlocks(level, boxes);
+    return {
+      level,
+      player: { x: level.initialPlayer.x, y: level.initialPlayer.y },
+      facing: { dx: 1, dy: 0 },
+      boxes,
+      steps: 0,
+      pushes: 0,
+      history: [],
+      stuck,
+      solved: isSolved(level, boxes),
+      onGoalCount: countOnGoal(level, boxes),
+      lastEvent: { type: 'load' },
+    };
+  }
+
+  function tryMove(state, dx, dy) {
+    if (state.solved) {
+      return { moved: false, reason: 'solved' };
+    }
+
+    const { level } = state;
+    state.facing = { dx, dy };
+
+    const nx = state.player.x + dx;
+    const ny = state.player.y + dy;
+    const nk = key(nx, ny);
+
+    if (!level.floors.has(nk)) {
+      state.lastEvent = { type: 'bump', dx, dy };
+      return { moved: false, reason: 'wall' };
+    }
+
+    const boxIdx = state.boxes.findIndex((b) => b.x === nx && b.y === ny);
+    let pushedBox = null;
+
+    if (boxIdx !== -1) {
+      const bx = nx + dx;
+      const by = ny + dy;
+      const bk = key(bx, by);
+      const blockedByWall = !level.floors.has(bk);
+      const blockedByBox = state.boxes.some((b) => b.x === bx && b.y === by);
+      if (blockedByWall || blockedByBox) {
+        state.lastEvent = { type: 'bump', dx, dy, boxId: state.boxes[boxIdx].id };
+        return { moved: false, reason: blockedByBox ? 'box' : 'wall' };
+      }
+
+      // Save snapshot for unlimited undo
+      state.history.push({
+        player: { x: state.player.x, y: state.player.y },
+        facing: { dx: state.facing.dx, dy: state.facing.dy },
+        boxes: cloneBoxes(state.boxes),
+        steps: state.steps,
+        pushes: state.pushes,
+      });
+
+      const prevStuckSize = state.stuck.size;
+      const prevOnGoal = level.goals.has(nk);
+      state.boxes[boxIdx].x = bx;
+      state.boxes[boxIdx].y = by;
+      pushedBox = {
+        id: state.boxes[boxIdx].id,
+        fromX: nx,
+        fromY: ny,
+        toX: bx,
+        toY: by,
+        landedOnGoal: level.goals.has(bk),
+        leftGoal: prevOnGoal && !level.goals.has(bk),
+      };
+      state.pushes += 1;
+      state.player.x = nx;
+      state.player.y = ny;
+      state.steps += 1;
+      state.stuck = detectDeadlocks(level, state.boxes);
+      state.onGoalCount = countOnGoal(level, state.boxes);
+      state.solved = isSolved(level, state.boxes);
+
+      const newDeadlock = state.stuck.size > prevStuckSize || (state.stuck.has(pushedBox.id) && prevStuckSize === 0);
+      const deadlockReason = state.stuck.get(pushedBox.id) || null;
+      state.lastEvent = {
+        type: 'push',
+        dx,
+        dy,
+        pushedBox,
+        newDeadlock,
+        deadlockReason,
+        solved: state.solved,
+      };
+      return { moved: true, pushed: true, ...state.lastEvent };
+    }
+
+    // Simple walk step
+    state.history.push({
+      player: { x: state.player.x, y: state.player.y },
+      facing: { dx: state.facing.dx, dy: state.facing.dy },
+      boxes: cloneBoxes(state.boxes),
+      steps: state.steps,
+      pushes: state.pushes,
+    });
+    state.player.x = nx;
+    state.player.y = ny;
+    state.steps += 1;
+    state.lastEvent = { type: 'step', dx, dy };
+    return { moved: true, pushed: false, type: 'step', dx, dy };
+  }
+
+  function undo(state) {
+    if (state.history.length === 0) {
+      return false;
+    }
+    const prev = state.history.pop();
+    state.player = prev.player;
+    state.facing = prev.facing;
+    state.boxes = prev.boxes;
+    state.steps = prev.steps;
+    state.pushes = prev.pushes;
+    state.stuck = detectDeadlocks(state.level, state.boxes);
+    state.onGoalCount = countOnGoal(state.level, state.boxes);
+    state.solved = isSolved(state.level, state.boxes);
+    state.lastEvent = { type: 'undo' };
+    return true;
+  }
+
+  function reset(state) {
+    if (state.steps === 0 && !state.solved && state.history.length === 0) {
+      return false;
+    }
+    state.player = { x: state.level.initialPlayer.x, y: state.level.initialPlayer.y };
+    state.facing = { dx: 1, dy: 0 };
+    state.boxes = cloneBoxes(state.level.initialBoxes);
+    state.steps = 0;
+    state.pushes = 0;
+    state.history = [];
+    state.stuck = detectDeadlocks(state.level, state.boxes);
+    state.onGoalCount = countOnGoal(state.level, state.boxes);
+    state.solved = isSolved(state.level, state.boxes);
+    state.lastEvent = { type: 'reset' };
+    return true;
+  }
+
+  function getPrimaryDeadlock(state) {
+    if (state.stuck.size === 0) return null;
+    // Prefer wall_pair / cluster / corner in priority so teaching message is specific
+    const priority = ['wall_pair', 'cluster', 'corner', 'dead_wall'];
+    const reasons = Array.from(state.stuck.values());
+    for (const p of priority) {
+      if (reasons.includes(p)) {
+        return { reason: p, count: state.stuck.size, ...DEADLOCK_COPY[p] };
+      }
+    }
+    const r = reasons[0];
+    return { reason: r, count: state.stuck.size, ...DEADLOCK_COPY[r] };
+  }
+
+  /**
+   * Checks whether an ice block currently has a valid push available in any direction
+   * (purely local physical affordance, used for subtle hover/guide cues).
+   */
+  function getOpenPushDirections(state, box) {
+    const dirs = [];
+    for (const d of DIRS) {
+      const standK = key(box.x - d.dx, box.y - d.dy);
+      const destK = key(box.x + d.dx, box.y + d.dy);
+      const standOpen = state.level.floors.has(standK) && !state.boxes.some((b) => b.x === box.x - d.dx && b.y === box.y - d.dy);
+      const destOpen = state.level.floors.has(destK) && !state.boxes.some((b) => b.x === box.x + d.dx && b.y === box.y + d.dy);
+      if (standOpen && destOpen) dirs.push(d);
+    }
+    return dirs;
+  }
+
+  root.IceEngine = {
+    DIRS,
+    DEADLOCK_COPY,
+    key,
+    parseKey,
+    parseLevel,
+    createState,
+    tryMove,
+    undo,
+    reset,
+    detectDeadlocks,
+    getPrimaryDeadlock,
+    getOpenPushDirections,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

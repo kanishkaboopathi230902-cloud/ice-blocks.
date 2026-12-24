@@ -1,0 +1,287 @@
+"""Verify all training levels in levels.js:
+1. Parse levels.js cleanly.
+2. Check dimensions, box/goal counts, walls enclosure.
+3. Compute exact simple-deadlock squares via reverse-pull BFS.
+4. Solve each level with BFS to guarantee solvability and report min steps / min pushes.
+5. Check whether deadlock positions are genuinely reachable (good training!) and
+   verify soundness of all deadlock rules (zero false positives on winning states).
+"""
+import collections
+import json
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).parent
+LEVELS_JS = ROOT / "levels.js"
+
+
+def load_levels():
+    text = LEVELS_JS.read_text(encoding="utf-8")
+    # Extract grid arrays and metadata per level block
+    blocks = re.findall(
+        r"id:\s*(\d+).*?shortTitle:\s*'([^']+)'.*?grid:\s*\[(.*?)\]",
+        text,
+        flags=re.S,
+    )
+    levels = []
+    for lid, short_title, grid_body in blocks:
+        rows = re.findall(r"'([^']*)'", grid_body)
+        levels.append({"id": int(lid), "title": short_title, "grid": rows})
+    return levels
+
+
+def parse_level(grid):
+    h = len(grid)
+    w = max(len(r) for r in grid)
+    walls = set()
+    goals = set()
+    boxes = set()
+    player = None
+    floors = set()
+    for y, row in enumerate(grid):
+        for x in range(w):
+            ch = row[x] if x < len(row) else " "
+            if ch == "#":
+                walls.add((x, y))
+            elif ch == " ":
+                continue
+            else:
+                floors.add((x, y))
+                if ch == "G":
+                    goals.add((x, y))
+                elif ch == "B":
+                    boxes.add((x, y))
+                elif ch == "*":
+                    goals.add((x, y))
+                    boxes.add((x, y))
+                elif ch == "P":
+                    player = (x, y)
+                elif ch == "+":
+                    goals.add((x, y))
+                    player = (x, y)
+    return w, h, walls, floors, goals, frozenset(boxes), player
+
+
+DIRS = [(0, -1), (0, 1), (-1, 0), (1, 0)]
+
+
+def compute_dead_squares(w, h, walls, floors, goals):
+    """Reverse-pull BFS from all goals assuming no other boxes.
+    Any floor square NOT reached is provably a simple deadlock square."""
+    alive = set(goals)
+    q = collections.deque(goals)
+    while q:
+        bx, by = q.popleft()
+        for dx, dy in DIRS:
+            prev_b = (bx - dx, by - dy)
+            prev_p = (bx - 2 * dx, by - 2 * dy)
+            if prev_b in floors and prev_p in floors and prev_b not in alive:
+                alive.add(prev_b)
+                q.append(prev_b)
+    return floors - alive
+
+
+def detect_deadlocks(boxes, walls, goals, dead_squares):
+    """Exact sound deadlock rules matching engine.js."""
+    stuck = {}  # box -> reason
+
+    # 1. Dead squares (corners, dead walls, dead alcoves)
+    for b in boxes:
+        if b not in goals and b in dead_squares:
+            x, y = b
+            # distinguish corner vs wall-line for clarity
+            up = (x, y - 1) in walls
+            down = (x, y + 1) in walls
+            left = (x - 1, y) in walls
+            right = (x + 1, y) in walls
+            if (up or down) and (left or right):
+                stuck[b] = "corner"
+            else:
+                stuck[b] = "dead_wall"
+
+    # 2. Adjacent pair flush against the same horizontal or vertical wall (wall_pair)
+    #    Checked before general 2x2 cluster so the explanation specifically teaches wall pairs!
+    for bx, by in boxes:
+        nb = (bx + 1, by)
+        if nb in boxes:
+            same_top = (bx, by - 1) in walls and (bx + 1, by - 1) in walls
+            same_bot = (bx, by + 1) in walls and (bx + 1, by + 1) in walls
+            if same_top or same_bot:
+                if (bx, by) not in goals or nb not in goals:
+                    if (bx, by) not in goals:
+                        stuck.setdefault((bx, by), "wall_pair")
+                    if nb not in goals:
+                        stuck.setdefault(nb, "wall_pair")
+        nb = (bx, by + 1)
+        if nb in boxes:
+            same_left = (bx - 1, by) in walls and (bx - 1, by + 1) in walls
+            same_right = (bx + 1, by) in walls and (bx + 1, by + 1) in walls
+            if same_left or same_right:
+                if (bx, by) not in goals or nb not in goals:
+                    if (bx, by) not in goals:
+                        stuck.setdefault((bx, by), "wall_pair")
+                    if nb not in goals:
+                        stuck.setdefault(nb, "wall_pair")
+
+    # 3. General 2x2 freeze clusters (walls + boxes)
+    solid = walls | boxes
+    checked_origins = set()
+    for bx, by in boxes:
+        for ox, oy in ((bx - 1, by - 1), (bx, by - 1), (bx - 1, by), (bx, by)):
+            if (ox, oy) in checked_origins:
+                continue
+            checked_origins.add((ox, oy))
+            cells = [(ox, oy), (ox + 1, oy), (ox, oy + 1), (ox + 1, oy + 1)]
+            if all(c in solid for c in cells):
+                cluster_boxes = [c for c in cells if c in boxes]
+                if any(c not in goals for c in cluster_boxes):
+                    for c in cluster_boxes:
+                        if c not in goals:
+                            stuck.setdefault(c, "cluster")
+
+    return stuck
+
+
+def solve_and_audit(level):
+    w, h, walls, floors, goals, start_boxes, start_player = parse_level(level["grid"])
+    assert start_player is not None, f"Level {level['id']}: missing player"
+    assert len(start_boxes) == len(goals), (
+        f"Level {level['id']}: {len(start_boxes)} boxes != {len(goals)} goals"
+    )
+    dead_squares = compute_dead_squares(w, h, walls, floors, goals)
+
+    # First, BFS for shortest solution (steps), skipping provably deadlocked pushes
+    start = (start_player, start_boxes)
+    visited = {start: None}
+    q = collections.deque([(start_player, start_boxes, 0, 0)])
+    sol = None
+    max_states = 400000
+    seen_dl_types = set()
+    while q and len(visited) <= max_states:
+        p, boxes, steps, pushes = q.popleft()
+        if boxes == goals:
+            sol = (steps, pushes, (p, boxes))
+            break
+        px, py = p
+        for dx, dy in DIRS:
+            np = (px + dx, py + dy)
+            if np not in floors:
+                continue
+            if np in boxes:
+                nb = (np[0] + dx, np[1] + dy)
+                if nb not in floors or nb in boxes:
+                    continue
+                nboxes = (boxes - {np}) | {nb}
+                dl = detect_deadlocks(nboxes, walls, goals, dead_squares)
+                if dl:
+                    seen_dl_types.update(dl.values())
+                    continue
+                st = (np, nboxes)
+                if st not in visited:
+                    visited[st] = (p, boxes)
+                    q.append((np, nboxes, steps + 1, pushes + 1))
+            else:
+                st = (np, boxes)
+                if st not in visited:
+                    visited[st] = (p, boxes)
+                    q.append((np, boxes, steps + 1, pushes))
+
+    print(f"\n=== Level {level['id']}: {level['title']} ({w}x{h}) ===")
+    print(f"Boxes: {len(start_boxes)}, Goals: {len(goals)}, Dead squares: {len(dead_squares)}")
+    if sol is None:
+        print("  ERROR: UNSOLVABLE!")
+        return False
+
+    steps, pushes, win_state = sol
+    print(f"  SOLVABLE! Min steps = {steps}, pushes on shortest-step path = {pushes}")
+
+    # Reconstruct winning path and verify NO state on winning path is flagged as deadlocked!
+    cur = win_state
+    path = []
+    while cur is not None:
+        path.append(cur)
+        cur = visited[cur]
+    path.reverse()
+    for i, (p, b) in enumerate(path):
+        dl = detect_deadlocks(b, walls, goals, dead_squares)
+        if dl:
+            print(f"  FALSE POSITIVE on winning path step {i}: {dl}")
+            return False
+
+    # Also track reachable deadlock types across winning search neighbors
+    # (already populated during pruned BFS above)
+    # Verify NONE of the deadlocked states in a small sample can win!
+    # (Full reverse check on smaller levels)
+    if len(visited) <= 40000:
+        # Exhaustive BFS to check soundness if feasible
+        full_q = collections.deque([start])
+        all_states = {start}
+        edges = collections.defaultdict(list)
+        win_states = set()
+        limit = 60000
+        while full_q and len(all_states) < limit:
+            p, boxes = full_q.popleft()
+            if boxes == goals:
+                win_states.add((p, boxes))
+            px, py = p
+            for dx, dy in DIRS:
+                np = (px + dx, py + dy)
+                if np not in floors:
+                    continue
+                if np in boxes:
+                    nb = (np[0] + dx, np[1] + dy)
+                    if nb not in floors or nb in boxes:
+                        continue
+                    nboxes = (boxes - {np}) | {nb}
+                    st = (np, nboxes)
+                else:
+                    st = (np, boxes)
+                edges[st].append((p, boxes))
+                if st not in all_states:
+                    all_states.add(st)
+                    full_q.append(st)
+        if len(all_states) < limit:
+            can_win = set(win_states)
+            rq = collections.deque(win_states)
+            while rq:
+                st = rq.popleft()
+                for prev in edges[st]:
+                    if prev not in can_win:
+                        can_win.add(prev)
+                        rq.append(prev)
+            false_pos = 0
+            for st in all_states:
+                dl = detect_deadlocks(st[1], walls, goals, dead_squares)
+                seen_dl_types.update(dl.values())
+                if dl and st in can_win:
+                    false_pos += 1
+            print(
+                f"  Exhaustive audit ({len(all_states)} states): "
+                f"false positives = {false_pos}, reachable deadlock types = {sorted(seen_dl_types)}"
+            )
+            if false_pos > 0:
+                print("  ERROR: DEADLOCK DETECTOR HAS FALSE POSITIVES!")
+                return False
+        else:
+            print(f"  Partial audit (>={limit} states): reachable deadlock types = {sorted(seen_dl_types)}")
+    else:
+        print(f"  Reachable deadlock types found in search: {sorted(seen_dl_types)}")
+
+    return True
+
+
+def main():
+    levels = load_levels()
+    if not levels:
+        print("No levels found!")
+        sys.exit(1)
+    ok = True
+    for lvl in levels:
+        if not solve_and_audit(lvl):
+            ok = False
+    sys.exit(0 if ok else 1)
+
+
+if __name__ == "__main__":
+    main()
