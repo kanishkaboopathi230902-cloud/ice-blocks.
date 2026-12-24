@@ -1162,6 +1162,62 @@
       guides: [],
       calloutCells: [],
     },
+    {
+      id: 41,
+      tier: 'escalation',
+      shortTitle: 'Sentinel Swap',
+      title: 'Sentinel Swap',
+      timeLimit: 50,
+      lesson: 'Coordinate three shape-coded ice blocks across two patrolling frost sentinels to fill every target zone.',
+      stuckTip: 'Match Circle, Diamond, and Triangle carefully — parking a block in a patrol lane bounces sentinels back.',
+      grid: [
+        '#############',
+        '#...#...#...#',
+        '#.B.......G.#',
+        '#P..B...G...#',
+        '#.B.......G.#',
+        '#...#...#...#',
+        '#############',
+      ],
+      zones: {
+        cyan: { box: [2, 2], goal: [10, 4] },
+        amber: { box: [4, 3], goal: [8, 3] },
+        violet: { box: [2, 4], goal: [10, 2] },
+      },
+      blockers: [
+        {
+          id: 'b1',
+          path: [
+            { x: 5, y: 1 },
+            { x: 5, y: 2 },
+            { x: 5, y: 3 },
+            { x: 5, y: 4 },
+            { x: 5, y: 5 },
+          ],
+          interval: 0.65,
+          startIndex: 0,
+          dir: 1,
+        },
+        {
+          id: 'b2',
+          path: [
+            { x: 7, y: 1 },
+            { x: 7, y: 2 },
+            { x: 7, y: 3 },
+            { x: 7, y: 4 },
+            { x: 7, y: 5 },
+          ],
+          interval: 0.6,
+          startIndex: 4,
+          dir: -1,
+        },
+      ],
+      guides: [],
+      calloutCells: [
+        { x: 11, y: 1, label: 'Corner trap' },
+        { x: 11, y: 5, label: 'Corner trap' },
+      ],
+    },
   ];
 
   root.TRAINING_LEVELS = TRAINING_LEVELS;
