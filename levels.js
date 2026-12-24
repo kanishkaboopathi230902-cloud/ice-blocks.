@@ -284,6 +284,56 @@
     {
       id: 12,
       tier: 'training',
+      shortTitle: 'Color Match',
+      title: 'Color Match',
+      lesson: 'Each ice block now has a designated target zone. Match circle to circle and diamond to diamond.',
+      stuckTip: 'A block only counts when placed on its matching target zone. Route both blocks past the center without trapping either.',
+      grid: [
+        '##########',
+        '#........#',
+        '#.B....G.#',
+        '#.P.#.#..#',
+        '#.B....G.#',
+        '#........#',
+        '##########',
+      ],
+      zones: {
+        cyan: { box: [2, 2], goal: [7, 4] },
+        amber: { box: [2, 4], goal: [7, 2] },
+      },
+      guides: [],
+      calloutCells: [
+        { x: 1, y: 1, label: 'Corner trap' },
+        { x: 8, y: 1, label: 'Corner trap' },
+      ],
+    },
+    {
+      id: 13,
+      tier: 'training',
+      shortTitle: 'Zone Swap',
+      title: 'Zone Swap',
+      lesson: 'Guide all three ice blocks into their matching target zones — circle, diamond, and triangle — at your own pace.',
+      stuckTip: 'Watch the color and shape emblem on each block before committing it down a lane.',
+      grid: [
+        '###########',
+        '#.........#',
+        '#.B..B..B.#',
+        '#..#...#..#',
+        '#..G.P.G..#',
+        '#....G....#',
+        '###########',
+      ],
+      zones: {
+        cyan: { box: [2, 2], goal: [7, 4] },
+        amber: { box: [5, 2], goal: [3, 4] },
+        violet: { box: [8, 2], goal: [5, 5] },
+      },
+      guides: [],
+      calloutCells: [],
+    },
+    {
+      id: 14,
+      tier: 'training',
       shortTitle: 'First Push',
       title: 'First Push',
       lesson: 'Push ice blocks onto the glowing pedestals. You cannot pull — avoid corners and dead walls.',
@@ -308,7 +358,7 @@
       ],
     },
     {
-      id: 13,
+      id: 15,
       tier: 'training',
       shortTitle: 'Wall Pin',
       title: 'Wall Pin',
@@ -329,7 +379,7 @@
       ],
     },
     {
-      id: 14,
+      id: 16,
       tier: 'training',
       shortTitle: 'Walk Around',
       title: 'Walk Around',
@@ -351,7 +401,7 @@
       ],
     },
     {
-      id: 15,
+      id: 17,
       tier: 'training',
       shortTitle: 'Ice Pair',
       title: 'Ice Pair',
@@ -372,7 +422,7 @@
       ],
     },
     {
-      id: 16,
+      id: 18,
       tier: 'training',
       shortTitle: 'Sanctuary',
       title: 'Quiet Sanctuary',
@@ -391,7 +441,7 @@
       calloutCells: [],
     },
     {
-      id: 17,
+      id: 19,
       tier: 'escalation',
       shortTitle: 'Patrol Gate',
       title: 'Patrol Gate',
@@ -429,7 +479,7 @@
       ],
     },
     {
-      id: 18,
+      id: 20,
       tier: 'escalation',
       shortTitle: 'Twin Rails',
       title: 'Twin Rails',
@@ -479,7 +529,7 @@
       ],
     },
     {
-      id: 19,
+      id: 21,
       tier: 'escalation',
       shortTitle: 'Crossfire',
       title: 'Crossfire',
@@ -535,7 +585,7 @@
       ],
     },
     {
-      id: 20,
+      id: 22,
       tier: 'escalation',
       shortTitle: 'Gauntlet',
       title: 'Glacier Gauntlet',
