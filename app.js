@@ -1324,6 +1324,54 @@
     ctx.restore();
   }
 
+  function drawDeadlockLinks(t) {
+    if (app.state.stuck.size < 2) return;
+    const pulse = 0.55 + 0.35 * Math.sin(app.time * 5.2);
+    ctx.save();
+    for (let i = 0; i < app.state.boxes.length; i++) {
+      const a = app.state.boxes[i];
+      const ra = app.state.stuck.get(a.id);
+      if (ra !== 'wall_pair' && ra !== 'cluster') continue;
+      for (let j = i + 1; j < app.state.boxes.length; j++) {
+        const b = app.state.boxes[j];
+        const rb = app.state.stuck.get(b.id);
+        if (rb !== 'wall_pair' && rb !== 'cluster') continue;
+        if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) !== 1) continue;
+        const va = app.visualBoxes.get(a.id) || a;
+        const vb = app.visualBoxes.get(b.id) || b;
+        const ax = app.originX + (va.x + 0.5) * t;
+        const ay = app.originY + (va.y + 0.5) * t;
+        const bx = app.originX + (vb.x + 0.5) * t;
+        const by = app.originY + (vb.y + 0.5) * t;
+        const mx = (ax + bx) / 2;
+        const my = (ay + by) / 2;
+
+        ctx.strokeStyle = `rgba(255, 118, 98, ${0.72 * pulse + 0.25})`;
+        ctx.lineWidth = Math.max(4, t * 0.085);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+
+        // Central clasp diamond showing mutually jammed pair
+        const r = Math.max(4.5, t * 0.085);
+        ctx.fillStyle = '#6f1d14';
+        ctx.strokeStyle = '#ffded8';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(mx, my - r);
+        ctx.lineTo(mx + r, my);
+        ctx.lineTo(mx, my + r);
+        ctx.lineTo(mx - r, my);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   function drawCallouts(t) {
     if (!app.showDangerZones) return;
     const callouts = app.state.level.def.calloutCells || [];
@@ -1585,6 +1633,7 @@
       }
     }
 
+    drawDeadlockLinks(t);
     drawCallouts(t);
     drawParticles();
   }
