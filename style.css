@@ -371,6 +371,12 @@ body {
   border: 1px solid rgba(255, 123, 107, 0.65);
 }
 
+.swatch-zones {
+  background: conic-gradient(#5ed0f7 0 120deg, #f7b35b 120deg 240deg, #a882ff 240deg 360deg);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 50%;
+}
+
 .swatch-blocker {
   background: linear-gradient(135deg, #ff9966, #6e1f24);
   border: 1px solid rgba(255, 178, 128, 0.85);

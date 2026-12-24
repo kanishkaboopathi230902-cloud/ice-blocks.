@@ -26,6 +26,7 @@
     statTime: document.getElementById('stat-time'),
     timerBar: document.getElementById('timer-bar'),
     timerBarFill: document.getElementById('timer-bar-fill'),
+    legendZones: document.getElementById('legend-zones'),
     legendBlocker: document.getElementById('legend-blocker'),
     canvasWrap: document.getElementById('canvas-wrap'),
     canvas: document.getElementById('game-canvas'),
@@ -165,6 +166,7 @@
     dom.roomPill.classList.toggle('is-vertical', isVert);
     dom.roomTitle.textContent = lvlDef.title;
     dom.roomLesson.textContent = lvlDef.lesson;
+    dom.legendZones.hidden = !app.state.level.hasZones;
     dom.legendBlocker.hidden = app.state.blockers.length === 0;
     dom.resultCard.classList.remove('is-fail');
     dom.completeOverlay.hidden = true;
@@ -671,16 +673,34 @@
     ctx.restore();
   }
 
-  function drawPedestal(x, y, t, occupied, zoneName, matched) {
+  function getHighlightedZone() {
+    if (!app.state.level.hasZones || app.state.solved) return null;
+    if (app.hoverTile) {
+      const hoveredBox = app.state.boxes.find(
+        (b) => b.x === app.hoverTile.x && b.y === app.hoverTile.y
+      );
+      if (hoveredBox && hoveredBox.zone) return hoveredBox.zone;
+    }
+    // Otherwise highlight the zone of any block directly adjacent to the player
+    for (const d of Engine.DIRS) {
+      const adj = app.state.boxes.find(
+        (b) => b.x === app.state.player.x + d.dx && b.y === app.state.player.y + d.dy
+      );
+      if (adj && adj.zone && !Engine.isGoalMatch(app.state.level, adj)) return adj.zone;
+    }
+    return null;
+  }
+
+  function drawPedestal(x, y, t, occupied, zoneName, matched, highlighted) {
     const cx = x + t / 2;
     const cy = y + t / 2;
-    const pulse = 0.5 + 0.5 * Math.sin(app.time * 3.1);
+    const pulse = 0.5 + 0.5 * Math.sin(app.time * (highlighted ? 6 : 3.1));
     const zPal = zoneName ? ZONE_PALETTE[zoneName] : null;
     const isGood = occupied && matched;
     const isMismatch = occupied && !matched;
 
     // Outer recessed aura
-    const glowR = t * (isGood ? 0.44 : 0.36 + pulse * 0.05);
+    const glowR = t * (isGood ? 0.44 : highlighted ? 0.45 + pulse * 0.06 : 0.36 + pulse * 0.05);
     const glow = ctx.createRadialGradient(cx, cy, t * 0.08, cx, cy, glowR);
     if (isGood) {
       glow.addColorStop(0, 'rgba(82, 229, 180, 0.44)');
@@ -724,7 +744,13 @@
     // Inner emblem (shape-coded for colorblind clarity!)
     if (!occupied) {
       if (zPal) {
-        drawZoneShape(cx, cy, t * 0.145, zPal.shape, zPal.fill, zPal.ring, Math.max(1.8, t * 0.036));
+        drawZoneShape(cx, cy, t * (highlighted ? 0.165 : 0.145), zPal.shape, zPal.fill, zPal.ring, Math.max(1.8, t * (highlighted ? 0.046 : 0.036)));
+        if (highlighted) {
+          roundedRectPath(x + pad - 3, y + pad - 3, t - (pad - 3) * 2, t - (pad - 3) * 2, t * 0.25);
+          ctx.strokeStyle = `${zPal.glow}${0.55 + pulse * 0.38})`;
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+        }
       } else {
         const dr = t * 0.13;
         ctx.save();
@@ -1465,6 +1491,7 @@
     ctx.restore();
 
     // Pass 1: floors, danger zones, pedestals
+    const activeZone = getHighlightedZone();
     for (let y = 0; y < level.height; y++) {
       for (let x = 0; x < level.width; x++) {
         const k = Engine.key(x, y);
@@ -1479,7 +1506,8 @@
             const boxOn = app.state.boxes.find((b) => b.x === x && b.y === y);
             const zoneName = level.hasZones ? level.goalZones.get(k) || null : null;
             const matched = boxOn ? Engine.isGoalMatch(level, boxOn) : false;
-            drawPedestal(px, py, t, Boolean(boxOn), zoneName, matched);
+            const highlighted = Boolean(activeZone && zoneName === activeZone);
+            drawPedestal(px, py, t, Boolean(boxOn), zoneName, matched, highlighted);
           }
         }
       }
