@@ -187,6 +187,53 @@
     {
       id: 8,
       tier: 'training',
+      shortTitle: 'Narrow Pass',
+      title: 'Narrow Pass',
+      lesson: 'A narrow one-tile corridor links both rooms. Line up your pushing direction before entering — you cannot slip around inside.',
+      stuckTip: 'Push each block straight through the central tunnel into the open east room before turning up or down.',
+      grid: [
+        '###########',
+        '#...###...#',
+        '#.B.###..G#',
+        '#P........#',
+        '#.B.###..G#',
+        '#...###...#',
+        '###########',
+      ],
+      guides: [
+        { from: [3, 3], to: [7, 3], label: 'Straight through' },
+      ],
+      calloutCells: [
+        { x: 1, y: 1, label: 'Corner trap' },
+        { x: 7, y: 1, label: 'Corner trap' },
+        { x: 7, y: 5, label: 'Corner trap' },
+      ],
+    },
+    {
+      id: 9,
+      tier: 'training',
+      shortTitle: 'Switchback',
+      title: 'Tight Switchback',
+      lesson: 'Choose the right pushing direction before each one-tile squeeze so neither block jams inside the bends.',
+      stuckTip: 'Align each block directly over the vertical gap before pushing down, and leave space to turn right at the exit.',
+      grid: [
+        '###########',
+        '#...###...#',
+        '#.PB......#',
+        '###.#.#.###',
+        '#..B.....G#',
+        '#...#....G#',
+        '###########',
+      ],
+      guides: [],
+      calloutCells: [
+        { x: 1, y: 4, label: 'Dead end' },
+        { x: 9, y: 2, label: 'Corner trap' },
+      ],
+    },
+    {
+      id: 10,
+      tier: 'training',
       shortTitle: 'First Push',
       title: 'First Push',
       lesson: 'Push ice blocks onto the glowing pedestals. You cannot pull — avoid corners and dead walls.',
@@ -211,7 +258,7 @@
       ],
     },
     {
-      id: 9,
+      id: 11,
       tier: 'training',
       shortTitle: 'Wall Pin',
       title: 'Wall Pin',
@@ -232,7 +279,7 @@
       ],
     },
     {
-      id: 10,
+      id: 12,
       tier: 'training',
       shortTitle: 'Walk Around',
       title: 'Walk Around',
@@ -254,7 +301,7 @@
       ],
     },
     {
-      id: 11,
+      id: 13,
       tier: 'training',
       shortTitle: 'Ice Pair',
       title: 'Ice Pair',
@@ -275,7 +322,7 @@
       ],
     },
     {
-      id: 12,
+      id: 14,
       tier: 'training',
       shortTitle: 'Sanctuary',
       title: 'Quiet Sanctuary',
@@ -294,7 +341,7 @@
       calloutCells: [],
     },
     {
-      id: 13,
+      id: 15,
       tier: 'escalation',
       shortTitle: 'Patrol Gate',
       title: 'Patrol Gate',
@@ -332,7 +379,7 @@
       ],
     },
     {
-      id: 14,
+      id: 16,
       tier: 'escalation',
       shortTitle: 'Twin Rails',
       title: 'Twin Rails',
@@ -382,7 +429,7 @@
       ],
     },
     {
-      id: 15,
+      id: 17,
       tier: 'escalation',
       shortTitle: 'Crossfire',
       title: 'Crossfire',
@@ -438,7 +485,7 @@
       ],
     },
     {
-      id: 16,
+      id: 18,
       tier: 'escalation',
       shortTitle: 'Gauntlet',
       title: 'Glacier Gauntlet',

@@ -129,7 +129,7 @@ body {
 
 .level-strip {
   display: flex;
-  justify-content: center;
+  justify-content: safe center;
   align-items: center;
   gap: 3px;
   flex-wrap: nowrap;
