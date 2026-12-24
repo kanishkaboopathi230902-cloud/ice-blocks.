@@ -117,6 +117,31 @@
     {
       id: 5,
       tier: 'training',
+      shortTitle: 'Single Block',
+      title: 'Single Block',
+      lesson: 'Guide one ice block through the obstacles to the pedestal. Turn cleanly — pushing past a turn traps it.',
+      stuckTip: 'Walk around to push right, down, then right. Pushing too early or overshooting into a pocket traps the block.',
+      grid: [
+        '##########',
+        '#...#..#.#',
+        '#.PB...#.#',
+        '#..#.#...#',
+        '#..#...G.#',
+        '#..#.#...#',
+        '##########',
+      ],
+      guides: [
+        { from: [3, 2], to: [6, 2], label: 'Right' },
+      ],
+      calloutCells: [
+        { x: 4, y: 5, label: 'Dead end' },
+        { x: 6, y: 5, label: 'Overshoot trap' },
+        { x: 8, y: 4, label: 'Overshoot trap' },
+      ],
+    },
+    {
+      id: 6,
+      tier: 'training',
       shortTitle: 'First Push',
       title: 'First Push',
       lesson: 'Push ice blocks onto the glowing pedestals. You cannot pull — avoid corners and dead walls.',
@@ -141,7 +166,7 @@
       ],
     },
     {
-      id: 6,
+      id: 7,
       tier: 'training',
       shortTitle: 'Wall Pin',
       title: 'Wall Pin',
@@ -162,7 +187,7 @@
       ],
     },
     {
-      id: 7,
+      id: 8,
       tier: 'training',
       shortTitle: 'Walk Around',
       title: 'Walk Around',
@@ -184,7 +209,7 @@
       ],
     },
     {
-      id: 8,
+      id: 9,
       tier: 'training',
       shortTitle: 'Ice Pair',
       title: 'Ice Pair',
@@ -205,7 +230,7 @@
       ],
     },
     {
-      id: 9,
+      id: 10,
       tier: 'training',
       shortTitle: 'Sanctuary',
       title: 'Quiet Sanctuary',
@@ -224,7 +249,7 @@
       calloutCells: [],
     },
     {
-      id: 10,
+      id: 11,
       tier: 'escalation',
       shortTitle: 'Patrol Gate',
       title: 'Patrol Gate',
@@ -262,7 +287,7 @@
       ],
     },
     {
-      id: 11,
+      id: 12,
       tier: 'escalation',
       shortTitle: 'Twin Rails',
       title: 'Twin Rails',
@@ -312,7 +337,7 @@
       ],
     },
     {
-      id: 12,
+      id: 13,
       tier: 'escalation',
       shortTitle: 'Crossfire',
       title: 'Crossfire',
@@ -368,7 +393,7 @@
       ],
     },
     {
-      id: 13,
+      id: 14,
       tier: 'escalation',
       shortTitle: 'Gauntlet',
       title: 'Glacier Gauntlet',
