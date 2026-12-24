@@ -812,6 +812,31 @@
     {
       id: 31,
       tier: 'training',
+      shortTitle: 'Four Vaults',
+      title: 'Four Vaults',
+      lesson: 'Four designated ice blocks must cross the central hub into their matching vaults — keep lanes open until every block is seated.',
+      stuckTip: 'Match Circle, Diamond, Triangle, and Square. Clear each corner carefully so you never block another block’s entry.',
+      grid: [
+        '#############',
+        '#G..#...#..G#',
+        '#...B.P.B...#',
+        '#..#.....#..#',
+        '#...B...B...#',
+        '#G..#...#..G#',
+        '#############',
+      ],
+      zones: {
+        cyan: { box: [4, 2], goal: [11, 1] },
+        amber: { box: [8, 2], goal: [1, 1] },
+        violet: { box: [4, 4], goal: [11, 5] },
+        rose: { box: [8, 4], goal: [1, 5] },
+      },
+      guides: [],
+      calloutCells: [],
+    },
+    {
+      id: 32,
+      tier: 'training',
       shortTitle: 'Sanctuary',
       title: 'Quiet Sanctuary',
       lesson: 'Bring all three ice blocks home at your own pace. Watch corners, bare walls, and pairs.',
@@ -829,7 +854,7 @@
       calloutCells: [],
     },
     {
-      id: 32,
+      id: 33,
       tier: 'moves',
       shortTitle: 'Crisp Steps',
       title: 'Crisp Steps',
@@ -853,7 +878,7 @@
       ],
     },
     {
-      id: 33,
+      id: 34,
       tier: 'moves',
       shortTitle: 'Exact Line',
       title: 'Exact Line',
@@ -877,7 +902,7 @@
       ],
     },
     {
-      id: 34,
+      id: 35,
       tier: 'timed',
       shortTitle: 'Beat Clock',
       title: 'Beat the Clock',
@@ -902,7 +927,7 @@
       ],
     },
     {
-      id: 35,
+      id: 36,
       tier: 'timed',
       shortTitle: 'Cold Sprint',
       title: 'Cold Sprint',
@@ -926,7 +951,7 @@
       ],
     },
     {
-      id: 36,
+      id: 37,
       tier: 'escalation',
       shortTitle: 'Patrol Gate',
       title: 'Patrol Gate',
@@ -964,7 +989,7 @@
       ],
     },
     {
-      id: 37,
+      id: 38,
       tier: 'escalation',
       shortTitle: 'Twin Rails',
       title: 'Twin Rails',
@@ -1014,7 +1039,7 @@
       ],
     },
     {
-      id: 38,
+      id: 39,
       tier: 'escalation',
       shortTitle: 'Crossfire',
       title: 'Crossfire',
@@ -1070,7 +1095,7 @@
       ],
     },
     {
-      id: 39,
+      id: 40,
       tier: 'escalation',
       shortTitle: 'Gauntlet',
       title: 'Glacier Gauntlet',

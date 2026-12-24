@@ -343,9 +343,10 @@ def solve_and_audit(level):
         }
         def h_dist(bt):
             return sum(abs(bt[i][0] - goal_tuple[i][0]) + abs(bt[i][1] - goal_tuple[i][1]) for i in range(len(bt)))
+        weight = 2.5 if len(zones) >= 4 else 1.0
         start_st = (start_player, start_tuple)
         best_z = {start_st: 0}
-        pq_z = [(h_dist(start_tuple), 0, 0, start_player, start_tuple)]
+        pq_z = [(weight * h_dist(start_tuple), 0, 0, start_player, start_tuple)]
         sol_z = None
         while pq_z and len(best_z) <= 800000:
             _, steps, pushes, p, bt = heapq.heappop(pq_z)
@@ -377,13 +378,13 @@ def solve_and_audit(level):
                     ns = steps + 1
                     if ns < best_z.get(st, 10**9):
                         best_z[st] = ns
-                        heapq.heappush(pq_z, (ns + h_dist(nbt), ns, pushes + 1, np, nbt))
+                        heapq.heappush(pq_z, (ns + weight * h_dist(nbt), ns, pushes + 1, np, nbt))
                 else:
                     st = (np, bt)
                     ns = steps + 1
                     if ns < best_z.get(st, 10**9):
                         best_z[st] = ns
-                        heapq.heappush(pq_z, (ns + h_dist(bt), ns, pushes, np, bt))
+                        heapq.heappush(pq_z, (ns + weight * h_dist(bt), ns, pushes, np, bt))
         # Validate any blocker paths
         for blk in level.get("blockers", []):
             pts = blk["path"]

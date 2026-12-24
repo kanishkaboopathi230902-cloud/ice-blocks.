@@ -736,6 +736,17 @@
       fill: 'rgba(148, 112, 238, 0.19)',
       glow: 'rgba(166, 134, 248, ',
     },
+    rose: {
+      shape: 'square',
+      topA: '#ffedf5',
+      topB: '#ff9ec8',
+      topC: '#dc5b94',
+      skirt: '#a63668',
+      emblem: '#5e1435',
+      ring: 'rgba(220, 91, 148, 0.92)',
+      fill: 'rgba(232, 112, 166, 0.19)',
+      glow: 'rgba(244, 130, 182, ',
+    },
   };
 
   function drawZoneShape(cx, cy, r, shape, fill, stroke, lineWidth) {
@@ -749,6 +760,9 @@
       ctx.lineTo(cx, cy + r * 1.12);
       ctx.lineTo(cx - r * 1.12, cy);
       ctx.closePath();
+    } else if (shape === 'square') {
+      const s = r * 0.88;
+      ctx.rect(cx - s, cy - s, s * 2, s * 2);
     } else {
       ctx.moveTo(cx, cy - r * 1.08);
       ctx.lineTo(cx + r * 1.08, cy + r * 0.88);

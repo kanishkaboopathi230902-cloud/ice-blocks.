@@ -426,7 +426,7 @@ body {
 }
 
 .swatch-zones {
-  background: conic-gradient(#5ed0f7 0 120deg, #f7b35b 120deg 240deg, #a882ff 240deg 360deg);
+  background: conic-gradient(#5ed0f7 0 90deg, #f7b35b 90deg 180deg, #a882ff 180deg 270deg, #ec6fa8 270deg 360deg);
   border: 1px solid rgba(255, 255, 255, 0.72);
   border-radius: 50%;
 }
