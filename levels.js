@@ -511,6 +511,55 @@
     },
     {
       id: 20,
+      tier: 'gates',
+      shortTitle: 'Crossing Locks',
+      title: 'Crossing Locks',
+      lesson: 'Two shifting stone gates trade open and closed doorways. Time each push through the open crossing without trapping a block.',
+      stuckTip: 'While one doorway closes, the other opens — wait for your lane to clear and keep blocks away from corners.',
+      grid: [
+        '############',
+        '#...#..#...#',
+        '#.B......G.#',
+        '#P........G#',
+        '#.B..B...G.#',
+        '#...#..#...#',
+        '############',
+      ],
+      blockers: [
+        {
+          id: 'g1',
+          kind: 'gate',
+          path: [
+            { x: 4, y: 2 },
+            { x: 4, y: 3 },
+            { x: 4, y: 4 },
+          ],
+          interval: 0.82,
+          startIndex: 0,
+          dir: 1,
+        },
+        {
+          id: 'g2',
+          kind: 'gate',
+          path: [
+            { x: 7, y: 2 },
+            { x: 7, y: 3 },
+            { x: 7, y: 4 },
+          ],
+          interval: 0.82,
+          startIndex: 2,
+          dir: -1,
+        },
+      ],
+      guides: [],
+      calloutCells: [
+        { x: 1, y: 1, label: 'Corner trap' },
+        { x: 10, y: 1, label: 'Corner trap' },
+        { x: 10, y: 5, label: 'Corner trap' },
+      ],
+    },
+    {
+      id: 21,
       tier: 'training',
       shortTitle: 'First Push',
       title: 'First Push',
@@ -536,7 +585,7 @@
       ],
     },
     {
-      id: 21,
+      id: 22,
       tier: 'training',
       shortTitle: 'Wall Pin',
       title: 'Wall Pin',
@@ -557,7 +606,7 @@
       ],
     },
     {
-      id: 22,
+      id: 23,
       tier: 'training',
       shortTitle: 'Walk Around',
       title: 'Walk Around',
@@ -579,7 +628,7 @@
       ],
     },
     {
-      id: 23,
+      id: 24,
       tier: 'training',
       shortTitle: 'Ice Pair',
       title: 'Ice Pair',
@@ -600,7 +649,7 @@
       ],
     },
     {
-      id: 24,
+      id: 25,
       tier: 'training',
       shortTitle: 'Sanctuary',
       title: 'Quiet Sanctuary',
@@ -619,7 +668,7 @@
       calloutCells: [],
     },
     {
-      id: 25,
+      id: 26,
       tier: 'escalation',
       shortTitle: 'Patrol Gate',
       title: 'Patrol Gate',
@@ -657,7 +706,7 @@
       ],
     },
     {
-      id: 26,
+      id: 27,
       tier: 'escalation',
       shortTitle: 'Twin Rails',
       title: 'Twin Rails',
@@ -707,7 +756,7 @@
       ],
     },
     {
-      id: 27,
+      id: 28,
       tier: 'escalation',
       shortTitle: 'Crossfire',
       title: 'Crossfire',
@@ -763,7 +812,7 @@
       ],
     },
     {
-      id: 28,
+      id: 29,
       tier: 'escalation',
       shortTitle: 'Gauntlet',
       title: 'Glacier Gauntlet',

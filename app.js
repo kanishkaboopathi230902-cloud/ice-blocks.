@@ -27,6 +27,7 @@
     timerBar: document.getElementById('timer-bar'),
     timerBarFill: document.getElementById('timer-bar-fill'),
     legendZones: document.getElementById('legend-zones'),
+    legendGate: document.getElementById('legend-gate'),
     legendBlocker: document.getElementById('legend-blocker'),
     canvasWrap: document.getElementById('canvas-wrap'),
     canvas: document.getElementById('game-canvas'),
@@ -160,14 +161,19 @@
     const isEsc = lvlDef.tier === 'escalation';
     const isHoriz = lvlDef.tier === 'horizontal';
     const isVert = lvlDef.tier === 'vertical';
+    const isGates = lvlDef.tier === 'gates';
     dom.roomPill.textContent = String(lvlDef.id).padStart(2, '0');
     dom.roomPill.classList.toggle('is-escalation', isEsc);
     dom.roomPill.classList.toggle('is-horizontal', isHoriz);
     dom.roomPill.classList.toggle('is-vertical', isVert);
+    dom.roomPill.classList.toggle('is-gates', isGates);
     dom.roomTitle.textContent = lvlDef.title;
     dom.roomLesson.textContent = lvlDef.lesson;
     dom.legendZones.hidden = !app.state.level.hasZones;
-    dom.legendBlocker.hidden = app.state.blockers.length === 0;
+    const hasGate = app.state.blockers.some((b) => b.kind === 'gate');
+    const hasSentinel = app.state.blockers.some((b) => b.kind !== 'gate');
+    dom.legendGate.hidden = !hasGate;
+    dom.legendBlocker.hidden = !hasSentinel;
     dom.resultCard.classList.remove('is-fail');
     dom.completeOverlay.hidden = true;
 
@@ -242,8 +248,11 @@
         app.bumpOffset = { x: dx, y: dy, timer: 0.14 };
         sound.playBump();
         if (res.reason === 'blocker') {
-          app.noticeText = 'Blocker in the way — wait for the rail to clear.';
-          app.noticeTimer = 1.8;
+          const isOnlyGates = app.state.blockers.every((b) => b.kind === 'gate');
+          app.noticeText = isOnlyGates
+            ? 'Gate closed — wait a moment for the sliding stone to clear the lane.'
+            : 'Blocker in the way — wait for the rail to clear.';
+          app.noticeTimer = 1.9;
           updateHUD();
         } else if (res.reason === 'axis_locked') {
           app.noticeText = app.state.level.pushAxis === 'vertical'

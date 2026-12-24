@@ -290,6 +290,11 @@ body {
   color: #190d3a;
 }
 
+.room-pill.is-gates {
+  background: linear-gradient(135deg, #c2f0ff, #5cbbe8);
+  color: #062133;
+}
+
 .room-pill.is-escalation {
   background: linear-gradient(135deg, #ffd19c, #f4845f);
   color: #2b0f08;
@@ -375,6 +380,11 @@ body {
   background: conic-gradient(#5ed0f7 0 120deg, #f7b35b 120deg 240deg, #a882ff 240deg 360deg);
   border: 1px solid rgba(255, 255, 255, 0.72);
   border-radius: 50%;
+}
+
+.swatch-gate {
+  background: linear-gradient(135deg, #6f94b2, #2b4257);
+  border: 1px solid rgba(155, 224, 255, 0.9);
 }
 
 .swatch-blocker {
