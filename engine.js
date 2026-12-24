@@ -412,6 +412,45 @@
     return dirs;
   }
 
+  /**
+   * Non-mutating check of what happens if the player steps or pushes in (dx, dy).
+   * Returns null if not adjacent to a pushable ice block, otherwise:
+   *   { boxId, toX, toY, blocked, landsOnGoal, wouldDeadlock, deadlockReason }
+   */
+  function previewPush(state, dx, dy) {
+    if (state.solved) return null;
+    const { level } = state;
+    const nx = state.player.x + dx;
+    const ny = state.player.y + dy;
+    const boxIdx = state.boxes.findIndex((b) => b.x === nx && b.y === ny);
+    if (boxIdx === -1) return null;
+
+    const box = state.boxes[boxIdx];
+    const tx = nx + dx;
+    const ty = ny + dy;
+    const tk = key(tx, ty);
+    const blocked = !level.floors.has(tk) || state.boxes.some((b) => b.x === tx && b.y === ty);
+    if (blocked) {
+      return { boxId: box.id, toX: tx, toY: ty, blocked: true, landsOnGoal: false, wouldDeadlock: false, deadlockReason: null };
+    }
+
+    const nextBoxes = cloneBoxes(state.boxes);
+    nextBoxes[boxIdx].x = tx;
+    nextBoxes[boxIdx].y = ty;
+    const nextStuck = detectDeadlocks(level, nextBoxes);
+    const deadlockReason = nextStuck.get(box.id) || null;
+    const landsOnGoal = level.goals.has(tk);
+    return {
+      boxId: box.id,
+      toX: tx,
+      toY: ty,
+      blocked: false,
+      landsOnGoal,
+      wouldDeadlock: Boolean(deadlockReason),
+      deadlockReason,
+    };
+  }
+
   root.IceEngine = {
     DIRS,
     DEADLOCK_COPY,
@@ -425,5 +464,6 @@
     detectDeadlocks,
     getPrimaryDeadlock,
     getOpenPushDirections,
+    previewPush,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
