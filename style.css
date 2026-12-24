@@ -183,6 +183,16 @@ body {
   border-color: rgba(154, 232, 255, 0.82);
 }
 
+.level-btn.is-moves {
+  border-color: rgba(242, 166, 214, 0.34);
+}
+
+.level-btn.is-moves.active {
+  background: rgba(232, 134, 200, 0.19);
+  border-color: rgba(246, 178, 224, 0.82);
+  box-shadow: 0 0 0 1px rgba(246, 178, 224, 0.18) inset;
+}
+
 .level-btn.is-timed {
   border-color: rgba(255, 214, 112, 0.34);
 }
@@ -303,6 +313,30 @@ body {
 .room-pill.is-gates {
   background: linear-gradient(135deg, #c2f0ff, #5cbbe8);
   color: #062133;
+}
+
+.stat-moves[hidden] {
+  display: none;
+}
+
+.stat-moves .stat-value {
+  color: #f3b5e2;
+  min-width: 28px;
+  text-align: right;
+}
+
+.stat-moves.is-warn .stat-value {
+  color: var(--warn-amber);
+}
+
+.stat-moves.is-urgent .stat-value {
+  color: var(--warn-coral);
+  animation: timerPulse 0.65s ease-in-out infinite alternate;
+}
+
+.room-pill.is-moves {
+  background: linear-gradient(135deg, #ffd4f0, #e884c6);
+  color: #2f0822;
 }
 
 .room-pill.is-timed {

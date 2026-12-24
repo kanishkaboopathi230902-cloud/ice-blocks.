@@ -30,6 +30,8 @@ def load_levels():
         rows = re.findall(r"'([^']*)'", m_grid.group(1))
         m_time = re.search(r"timeLimit:\s*(\d+)", chunk)
         time_limit = int(m_time.group(1)) if m_time else None
+        m_moves = re.search(r"moveLimit:\s*(\d+)", chunk)
+        move_limit = int(m_moves.group(1)) if m_moves else None
         m_axis = re.search(r"pushAxis:\s*'([^']+)'", chunk)
         if m_axis:
             push_axis = m_axis.group(1)
@@ -63,6 +65,7 @@ def load_levels():
             "title": m_title.group(1),
             "grid": rows,
             "timeLimit": time_limit,
+            "moveLimit": move_limit,
             "pushAxis": push_axis,
             "blockers": blockers,
             "zones": zones,
@@ -343,6 +346,8 @@ def solve_and_audit(level):
         print("Mode: VERTICAL-ONLY ice blocks (up/down pushing)")
     if level.get("timeLimit"):
         print(f"Time limit: {level['timeLimit']}s, Blockers: {len(level['blockers'])}")
+    if level.get("moveLimit"):
+        print(f"Move limit: {level['moveLimit']} steps")
     print(f"Boxes: {len(start_boxes)}, Goals: {len(goals)}, Dead squares: {len(dead_squares)}")
 
     # Validate patrol tracks for escalated levels
@@ -372,6 +377,9 @@ def solve_and_audit(level):
 
     steps, pushes, win_state = sol
     print(f"  SOLVABLE! Min steps = {steps}, pushes on shortest-step path = {pushes}")
+    if level.get("moveLimit") is not None and steps > level["moveLimit"]:
+        print(f"  ERROR: Move limit {level['moveLimit']} < min steps {steps}!")
+        return False
 
     # Reconstruct winning path and verify NO state on winning path is flagged as deadlocked!
     cur = win_state

@@ -425,6 +425,7 @@
     const boxes = cloneBoxes(level.initialBoxes);
     const stuck = detectDeadlocks(level, boxes);
     const timeLimit = typeof levelDef.timeLimit === 'number' ? levelDef.timeLimit : null;
+    const moveLimit = typeof levelDef.moveLimit === 'number' ? levelDef.moveLimit : null;
     return {
       level,
       player: { x: level.initialPlayer.x, y: level.initialPlayer.y },
@@ -436,10 +437,12 @@
       history: [],
       stuck,
       solved: isSolved(level, boxes),
-      failed: null, // null | 'timeout' | 'hit'
+      failed: null, // null | 'timeout' | 'hit' | 'moves'
       timeLimit,
       timeLeft: timeLimit,
       timerActive: false,
+      moveLimit,
+      movesLeft: moveLimit,
       onGoalCount: countOnGoal(level, boxes),
       wrongZoneCount: countWrongZone(level, boxes),
       lastEvent: { type: 'load' },
@@ -521,10 +524,16 @@
       state.player.x = nx;
       state.player.y = ny;
       state.steps += 1;
+      if (state.moveLimit !== null) {
+        state.movesLeft = Math.max(0, state.moveLimit - state.steps);
+      }
       state.stuck = detectDeadlocks(level, state.boxes);
       state.onGoalCount = countOnGoal(level, state.boxes);
       state.wrongZoneCount = countWrongZone(level, state.boxes);
       state.solved = isSolved(level, state.boxes);
+      if (!state.solved && state.moveLimit !== null && state.movesLeft <= 0) {
+        state.failed = 'moves';
+      }
 
       const newDeadlock = state.stuck.size > prevStuckSize || (state.stuck.has(pushedBox.id) && prevStuckSize === 0);
       const deadlockReason = state.stuck.get(pushedBox.id) || null;
@@ -536,6 +545,7 @@
         newDeadlock,
         deadlockReason,
         solved: state.solved,
+        failed: state.failed,
       };
       return { moved: true, pushed: true, ...state.lastEvent };
     }
@@ -551,12 +561,18 @@
     state.player.x = nx;
     state.player.y = ny;
     state.steps += 1;
-    state.lastEvent = { type: 'step', dx, dy };
-    return { moved: true, pushed: false, type: 'step', dx, dy };
+    if (state.moveLimit !== null) {
+      state.movesLeft = Math.max(0, state.moveLimit - state.steps);
+      if (!state.solved && state.movesLeft <= 0) {
+        state.failed = 'moves';
+      }
+    }
+    state.lastEvent = { type: 'step', dx, dy, failed: state.failed };
+    return { moved: true, pushed: false, type: 'step', dx, dy, failed: state.failed };
   }
 
   function undo(state) {
-    if (state.failed || state.history.length === 0) {
+    if ((state.failed && state.failed !== 'moves') || state.history.length === 0) {
       return false;
     }
     const prev = state.history[state.history.length - 1];
@@ -571,6 +587,10 @@
     state.boxes = prev.boxes;
     state.steps = prev.steps;
     state.pushes = prev.pushes;
+    state.failed = null;
+    if (state.moveLimit !== null) {
+      state.movesLeft = Math.max(0, state.moveLimit - state.steps);
+    }
     state.stuck = detectDeadlocks(state.level, state.boxes);
     state.onGoalCount = countOnGoal(state.level, state.boxes);
     state.wrongZoneCount = countWrongZone(state.level, state.boxes);
@@ -603,6 +623,7 @@
     state.failed = null;
     state.timeLeft = state.timeLimit;
     state.timerActive = false;
+    state.movesLeft = state.moveLimit;
     state.lastEvent = { type: 'reset' };
     return true;
   }
