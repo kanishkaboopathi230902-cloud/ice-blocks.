@@ -224,7 +224,8 @@ def solve_and_audit(level):
             assert zinfo["box"] in start_boxes, f"Level {level['id']} zone {zname}: box {zinfo['box']} missing"
             assert zinfo["goal"] in goals, f"Level {level['id']} zone {zname}: goal {zinfo['goal']} missing"
             box_goals.append((zname, zinfo["box"], zinfo["goal"]))
-        # Solve with ordered tuple of box positions matching their specific goals!
+        # Solve with exact A* (Manhattan heuristic) over ordered tuple of zone boxes!
+        import heapq
         ordered_names = [x[0] for x in box_goals]
         start_tuple = tuple(x[1] for x in box_goals)
         goal_tuple = tuple(x[2] for x in box_goals)
@@ -232,12 +233,16 @@ def solve_and_audit(level):
             zname: compute_dead_squares(w, h, walls, floors, {zinfo["goal"]}, push_axis)
             for zname, zinfo in zones.items()
         }
+        def h_dist(bt):
+            return sum(abs(bt[i][0] - goal_tuple[i][0]) + abs(bt[i][1] - goal_tuple[i][1]) for i in range(len(bt)))
         start_st = (start_player, start_tuple)
-        visited_z = {start_st}
-        q_z = collections.deque([(start_player, start_tuple, 0, 0)])
+        best_z = {start_st: 0}
+        pq_z = [(h_dist(start_tuple), 0, 0, start_player, start_tuple)]
         sol_z = None
-        while q_z and len(visited_z) <= 500000:
-            p, bt, steps, pushes = q_z.popleft()
+        while pq_z and len(best_z) <= 800000:
+            _, steps, pushes, p, bt = heapq.heappop(pq_z)
+            if steps > best_z.get((p, bt), 10**9):
+                continue
             if bt == goal_tuple:
                 sol_z = (steps, pushes)
                 break
@@ -261,14 +266,16 @@ def solve_and_audit(level):
                         continue
                     nbt = bt[:idx] + (nb,) + bt[idx + 1:]
                     st = (np, nbt)
-                    if st not in visited_z:
-                        visited_z.add(st)
-                        q_z.append((np, nbt, steps + 1, pushes + 1))
+                    ns = steps + 1
+                    if ns < best_z.get(st, 10**9):
+                        best_z[st] = ns
+                        heapq.heappush(pq_z, (ns + h_dist(nbt), ns, pushes + 1, np, nbt))
                 else:
                     st = (np, bt)
-                    if st not in visited_z:
-                        visited_z.add(st)
-                        q_z.append((np, bt, steps + 1, pushes))
+                    ns = steps + 1
+                    if ns < best_z.get(st, 10**9):
+                        best_z[st] = ns
+                        heapq.heappush(pq_z, (ns + h_dist(bt), ns, pushes, np, bt))
         # Validate any blocker paths
         for blk in level.get("blockers", []):
             pts = blk["path"]

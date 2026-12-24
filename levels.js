@@ -719,6 +719,34 @@
     {
       id: 28,
       tier: 'training',
+      shortTitle: 'Order Lock',
+      title: 'Order Lock',
+      lesson: 'Plan the exact push sequence before entering the restricted east pockets. Each shape belongs in its own dead-end slot.',
+      stuckTip: 'A block pushed into a restricted slot cannot be pulled back out. Match Circle, Diamond, and Triangle in order.',
+      grid: [
+        '############',
+        '#...#..#...#',
+        '#.B.#.....G#',
+        '#P.B..B...G#',
+        '#...#.....G#',
+        '#...#..#...#',
+        '#..........#',
+        '############',
+      ],
+      zones: {
+        cyan: { box: [2, 2], goal: [10, 2] },
+        amber: { box: [3, 3], goal: [10, 3] },
+        violet: { box: [6, 3], goal: [10, 4] },
+      },
+      guides: [],
+      calloutCells: [
+        { x: 1, y: 1, label: 'Corner trap' },
+        { x: 1, y: 5, label: 'Corner trap' },
+      ],
+    },
+    {
+      id: 29,
+      tier: 'training',
       shortTitle: 'Sanctuary',
       title: 'Quiet Sanctuary',
       lesson: 'Bring all three ice blocks home at your own pace. Watch corners, bare walls, and pairs.',
@@ -736,7 +764,7 @@
       calloutCells: [],
     },
     {
-      id: 29,
+      id: 30,
       tier: 'timed',
       shortTitle: 'Beat Clock',
       title: 'Beat the Clock',
@@ -761,7 +789,7 @@
       ],
     },
     {
-      id: 30,
+      id: 31,
       tier: 'timed',
       shortTitle: 'Cold Sprint',
       title: 'Cold Sprint',
@@ -785,7 +813,7 @@
       ],
     },
     {
-      id: 31,
+      id: 32,
       tier: 'escalation',
       shortTitle: 'Patrol Gate',
       title: 'Patrol Gate',
@@ -823,7 +851,7 @@
       ],
     },
     {
-      id: 32,
+      id: 33,
       tier: 'escalation',
       shortTitle: 'Twin Rails',
       title: 'Twin Rails',
@@ -873,7 +901,7 @@
       ],
     },
     {
-      id: 33,
+      id: 34,
       tier: 'escalation',
       shortTitle: 'Crossfire',
       title: 'Crossfire',
@@ -929,7 +957,7 @@
       ],
     },
     {
-      id: 34,
+      id: 35,
       tier: 'escalation',
       shortTitle: 'Gauntlet',
       title: 'Glacier Gauntlet',
