@@ -22,6 +22,10 @@
       <nav class="level-strip" aria-label="Training rooms" id="level-strip"></nav>
 
       <div class="stats" aria-label="Progress counters">
+        <div class="stat stat-timer" id="stat-timer-wrap" hidden>
+          <span class="stat-label">Time</span>
+          <span class="stat-value" id="stat-time">28s</span>
+        </div>
         <div class="stat">
           <span class="stat-label">Placed</span>
           <span class="stat-value" id="stat-placed">0/2</span>
@@ -46,6 +50,7 @@
             <span class="legend-item"><i class="swatch swatch-ice" aria-hidden="true"></i>Ice block</span>
             <span class="legend-item"><i class="swatch swatch-goal" aria-hidden="true"></i>Pedestal</span>
             <span class="legend-item"><i class="swatch swatch-trap" aria-hidden="true"></i>Stuck zone</span>
+            <span class="legend-item" id="legend-blocker" hidden><i class="swatch swatch-blocker" aria-hidden="true"></i>Blocker</span>
           </div>
         </div>
         <p class="room-lesson" id="room-lesson">
@@ -54,10 +59,11 @@
       </div>
 
       <div class="canvas-wrap" id="canvas-wrap">
+        <div class="timer-bar" id="timer-bar" hidden><div class="timer-bar-fill" id="timer-bar-fill"></div></div>
         <canvas id="game-canvas" width="900" height="580" aria-label="Ice block training board"></canvas>
 
         <div class="complete-overlay" id="complete-overlay" hidden>
-          <div class="complete-card" role="dialog" aria-labelledby="complete-title">
+          <div class="complete-card" id="result-card" role="dialog" aria-labelledby="complete-title">
             <div class="complete-badge" id="complete-badge">Room Cleared</div>
             <h3 id="complete-title">Smooth Pushing</h3>
             <p id="complete-summary">Completed in 6 pushes and 11 steps.</p>

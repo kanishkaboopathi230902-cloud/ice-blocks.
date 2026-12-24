@@ -131,8 +131,26 @@ body {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: nowrap;
+}
+
+.level-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--border-bright);
+  margin: 0 3px;
+  opacity: 0.6;
+}
+
+.level-btn.is-escalation {
+  border-color: rgba(247, 179, 91, 0.28);
+}
+
+.level-btn.is-escalation.active {
+  background: rgba(247, 148, 72, 0.2);
+  border-color: rgba(255, 166, 98, 0.78);
+  box-shadow: 0 0 0 1px rgba(255, 166, 98, 0.2) inset;
 }
 
 .level-btn {
@@ -201,6 +219,30 @@ body {
   font-variant-numeric: tabular-nums;
   margin-top: 2px;
   color: var(--text-main);
+}
+
+.stat-timer[hidden] {
+  display: none;
+}
+
+.stat-timer .stat-value {
+  color: var(--ice-accent);
+  min-width: 34px;
+  text-align: right;
+}
+
+.stat-timer.is-warn .stat-value {
+  color: var(--warn-amber);
+}
+
+.stat-timer.is-urgent .stat-value {
+  color: var(--warn-coral);
+  animation: timerPulse 0.65s ease-in-out infinite alternate;
+}
+
+.room-pill.is-escalation {
+  background: linear-gradient(135deg, #ffd19c, #f4845f);
+  color: #2b0f08;
 }
 
 /* ---------- Main Single-Screen Frame ---------- */
@@ -277,6 +319,58 @@ body {
     rgba(235, 90, 74, 0.1) 2px 5px
   );
   border: 1px solid rgba(255, 123, 107, 0.65);
+}
+
+.swatch-blocker {
+  background: linear-gradient(135deg, #ff9966, #6e1f24);
+  border: 1px solid rgba(255, 178, 128, 0.85);
+}
+
+.timer-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: rgba(8, 18, 29, 0.6);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.timer-bar[hidden] {
+  display: none;
+}
+
+.timer-bar-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #52d1f7, #7be0ff);
+  transition: width 80ms linear, background 200ms ease;
+}
+
+.timer-bar.is-warn .timer-bar-fill {
+  background: linear-gradient(90deg, #f29d4b, #ffd07a);
+}
+
+.timer-bar.is-urgent .timer-bar-fill {
+  background: linear-gradient(90deg, #e84e3d, #ff8f73);
+}
+
+.complete-card.is-fail {
+  border-color: rgba(255, 123, 107, 0.58);
+  box-shadow:
+    0 24px 50px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(255, 123, 107, 0.18) inset;
+}
+
+.complete-card.is-fail .complete-badge {
+  background: linear-gradient(135deg, #ffb8a8, #f06d5c);
+  color: #2b0905;
+}
+
+@keyframes timerPulse {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
 }
 
 .room-pill {

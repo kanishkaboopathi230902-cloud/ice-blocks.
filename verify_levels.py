@@ -18,16 +18,35 @@ LEVELS_JS = ROOT / "levels.js"
 
 def load_levels():
     text = LEVELS_JS.read_text(encoding="utf-8")
-    # Extract grid arrays and metadata per level block
-    blocks = re.findall(
-        r"id:\s*(\d+).*?shortTitle:\s*'([^']+)'.*?grid:\s*\[(.*?)\]",
-        text,
-        flags=re.S,
-    )
+    # Split cleanly by top-level level object openings (`    {\n      id:`)
+    chunks = re.split(r"\n    \{\s*\n(?=\s*id:\s*\d+)", text)
     levels = []
-    for lid, short_title, grid_body in blocks:
-        rows = re.findall(r"'([^']*)'", grid_body)
-        levels.append({"id": int(lid), "title": short_title, "grid": rows})
+    for chunk in chunks[1:]:
+        m_id = re.search(r"id:\s*(\d+)", chunk)
+        m_title = re.search(r"shortTitle:\s*'([^']+)'", chunk)
+        m_grid = re.search(r"grid:\s*\[(.*?)\]", chunk, flags=re.S)
+        if not (m_id and m_title and m_grid):
+            continue
+        rows = re.findall(r"'([^']*)'", m_grid.group(1))
+        m_time = re.search(r"timeLimit:\s*(\d+)", chunk)
+        time_limit = int(m_time.group(1)) if m_time else None
+
+        # Parse blockers array if present
+        blockers = []
+        m_blk = re.search(r"blockers:\s*\[(.*?)\n      \],", chunk, flags=re.S)
+        if m_blk:
+            for bchunk in re.findall(r"\{\s*id:\s*'([^']+)'.*?path:\s*\[(.*?)\].*?startIndex:\s*(\d+)", m_blk.group(1), flags=re.S):
+                bid, path_body, start_idx = bchunk
+                pts = [(int(x), int(y)) for x, y in re.findall(r"x:\s*(\d+),\s*y:\s*(\d+)", path_body)]
+                blockers.append({"id": bid, "path": pts, "startIndex": int(start_idx)})
+
+        levels.append({
+            "id": int(m_id.group(1)),
+            "title": m_title.group(1),
+            "grid": rows,
+            "timeLimit": time_limit,
+            "blockers": blockers,
+        })
     return levels
 
 
@@ -188,7 +207,31 @@ def solve_and_audit(level):
                     q.append((np, boxes, steps + 1, pushes))
 
     print(f"\n=== Level {level['id']}: {level['title']} ({w}x{h}) ===")
+    if level.get("timeLimit"):
+        print(f"Time limit: {level['timeLimit']}s, Blockers: {len(level['blockers'])}")
     print(f"Boxes: {len(start_boxes)}, Goals: {len(goals)}, Dead squares: {len(dead_squares)}")
+
+    # Validate patrol tracks for escalated levels
+    for blk in level.get("blockers", []):
+        pts = blk["path"]
+        assert len(pts) >= 2, f"Level {level['id']} blocker {blk['id']}: path needs >= 2 points"
+        for i, pt in enumerate(pts):
+            if pt not in floors:
+                print(f"  ERROR: Blocker {blk['id']} point {pt} is not on floor!")
+                return False
+            if i > 0:
+                dist = abs(pt[0] - pts[i - 1][0]) + abs(pt[1] - pts[i - 1][1])
+                if dist != 1:
+                    print(f"  ERROR: Blocker {blk['id']} non-adjacent step {pts[i-1]} -> {pt}")
+                    return False
+        start_pt = pts[blk["startIndex"]]
+        if start_pt == start_player or start_pt in start_boxes:
+            print(f"  ERROR: Blocker {blk['id']} spawns on player/box at {start_pt}!")
+            return False
+        # Also verify blocker doesn't permanently occupy a goal? (Only warn if all goals blocked)
+        if any(pt in start_boxes for pt in pts):
+            print(f"  NOTE: Blocker {blk['id']} track intersects an initial box tile (will bounce).")
+
     if sol is None:
         print("  ERROR: UNSOLVABLE!")
         return False

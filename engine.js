@@ -239,28 +239,85 @@
     return n;
   }
 
+  function createBlockers(levelDef) {
+    const defs = levelDef.blockers || [];
+    return defs.map((def) => {
+      const startIndex = Math.max(0, Math.min(def.path.length - 1, def.startIndex || 0));
+      const dir = def.dir === -1 ? -1 : 1;
+      const cur = def.path[startIndex];
+      const nextIdx = getNextBlockerIndex(def.path.length, startIndex, dir).index;
+      const nxt = def.path[nextIdx];
+      return {
+        id: def.id,
+        path: def.path.map((p) => ({ x: p.x, y: p.y })),
+        index: startIndex,
+        dir,
+        interval: def.interval || 0.65,
+        timer: 0,
+        x: cur.x,
+        y: cur.y,
+        nextX: nxt.x,
+        nextY: nxt.y,
+        progress: 0,
+      };
+    });
+  }
+
+  function getNextBlockerIndex(len, idx, dir) {
+    if (len <= 1) return { index: 0, dir: 1 };
+    let next = idx + dir;
+    let nextDir = dir;
+    if (next >= len) {
+      nextDir = -1;
+      next = len - 2;
+    } else if (next < 0) {
+      nextDir = 1;
+      next = 1;
+    }
+    return { index: next, dir: nextDir };
+  }
+
+  function hasBlockerAt(state, x, y, ignoreId = null) {
+    for (const blk of state.blockers) {
+      if (ignoreId !== null && blk.id === ignoreId) continue;
+      if (blk.x === x && blk.y === y) return true;
+    }
+    return false;
+  }
+
   function createState(levelDef) {
     const level = parseLevel(levelDef);
     const boxes = cloneBoxes(level.initialBoxes);
     const stuck = detectDeadlocks(level, boxes);
+    const timeLimit = typeof levelDef.timeLimit === 'number' ? levelDef.timeLimit : null;
     return {
       level,
       player: { x: level.initialPlayer.x, y: level.initialPlayer.y },
       facing: { dx: 1, dy: 0 },
       boxes,
+      blockers: createBlockers(levelDef),
       steps: 0,
       pushes: 0,
       history: [],
       stuck,
       solved: isSolved(level, boxes),
+      failed: null, // null | 'timeout' | 'hit'
+      timeLimit,
+      timeLeft: timeLimit,
+      timerActive: false,
       onGoalCount: countOnGoal(level, boxes),
       lastEvent: { type: 'load' },
     };
   }
 
   function tryMove(state, dx, dy) {
-    if (state.solved) {
-      return { moved: false, reason: 'solved' };
+    if (state.solved || state.failed) {
+      return { moved: false, reason: state.solved ? 'solved' : state.failed };
+    }
+
+    // Start the countdown on first intentional move in escalated rooms
+    if (state.timeLimit !== null && !state.timerActive) {
+      state.timerActive = true;
     }
 
     const { level } = state;
@@ -275,6 +332,11 @@
       return { moved: false, reason: 'wall' };
     }
 
+    if (hasBlockerAt(state, nx, ny)) {
+      state.lastEvent = { type: 'bump', dx, dy, blocker: true };
+      return { moved: false, reason: 'blocker' };
+    }
+
     const boxIdx = state.boxes.findIndex((b) => b.x === nx && b.y === ny);
     let pushedBox = null;
 
@@ -284,9 +346,10 @@
       const bk = key(bx, by);
       const blockedByWall = !level.floors.has(bk);
       const blockedByBox = state.boxes.some((b) => b.x === bx && b.y === by);
-      if (blockedByWall || blockedByBox) {
-        state.lastEvent = { type: 'bump', dx, dy, boxId: state.boxes[boxIdx].id };
-        return { moved: false, reason: blockedByBox ? 'box' : 'wall' };
+      const blockedByBlocker = hasBlockerAt(state, bx, by);
+      if (blockedByWall || blockedByBox || blockedByBlocker) {
+        state.lastEvent = { type: 'bump', dx, dy, boxId: state.boxes[boxIdx].id, blocker: blockedByBlocker };
+        return { moved: false, reason: blockedByBlocker ? 'blocker' : blockedByBox ? 'box' : 'wall' };
       }
 
       // Save snapshot for unlimited undo
@@ -349,10 +412,16 @@
   }
 
   function undo(state) {
-    if (state.history.length === 0) {
+    if (state.failed || state.history.length === 0) {
       return false;
     }
-    const prev = state.history.pop();
+    const prev = state.history[state.history.length - 1];
+    // Prevent undoing directly inside a currently patrolling blocker
+    if (hasBlockerAt(state, prev.player.x, prev.player.y) || prev.boxes.some((b) => hasBlockerAt(state, b.x, b.y))) {
+      state.lastEvent = { type: 'undo_blocked' };
+      return false;
+    }
+    state.history.pop();
     state.player = prev.player;
     state.facing = prev.facing;
     state.boxes = prev.boxes;
@@ -366,20 +435,95 @@
   }
 
   function reset(state) {
-    if (state.steps === 0 && !state.solved && state.history.length === 0) {
+    const isFresh =
+      state.steps === 0 &&
+      !state.solved &&
+      !state.failed &&
+      state.history.length === 0 &&
+      (state.timeLimit === null || state.timeLeft === state.timeLimit);
+    if (isFresh) {
       return false;
     }
     state.player = { x: state.level.initialPlayer.x, y: state.level.initialPlayer.y };
     state.facing = { dx: 1, dy: 0 };
     state.boxes = cloneBoxes(state.level.initialBoxes);
+    state.blockers = createBlockers(state.level.def);
     state.steps = 0;
     state.pushes = 0;
     state.history = [];
     state.stuck = detectDeadlocks(state.level, state.boxes);
     state.onGoalCount = countOnGoal(state.level, state.boxes);
     state.solved = isSolved(state.level, state.boxes);
+    state.failed = null;
+    state.timeLeft = state.timeLimit;
+    state.timerActive = false;
     state.lastEvent = { type: 'reset' };
     return true;
+  }
+
+  /**
+   * Advances moving blockers and room countdown timer.
+   * Blockers always patrol smoothly so players can read their rhythm even before first move;
+   * countdown timer begins on the first player move so reading the room is fair.
+   * Returns { hit: boolean, timeout: boolean, bouncedIds: string[] }.
+   */
+  function stepTime(state, dt) {
+    const out = { hit: false, timeout: false, bouncedIds: [] };
+    if (state.solved || state.failed) return out;
+
+    // 1. Advance countdown timer if active
+    if (state.timeLimit !== null && state.timerActive) {
+      state.timeLeft = Math.max(0, state.timeLeft - dt);
+      if (state.timeLeft <= 0) {
+        state.failed = 'timeout';
+        state.lastEvent = { type: 'timeout' };
+        out.timeout = true;
+        return out;
+      }
+    }
+
+    // 2. Advance moving blockers
+    for (const blk of state.blockers) {
+      blk.timer += dt;
+      while (blk.timer >= blk.interval) {
+        blk.timer -= blk.interval;
+        const step = getNextBlockerIndex(blk.path.length, blk.index, blk.dir);
+        const target = blk.path[step.index];
+        const hitBox = state.boxes.some((b) => b.x === target.x && b.y === target.y);
+        const hitBlocker = hasBlockerAt(state, target.x, target.y, blk.id);
+
+        if (hitBox || hitBlocker) {
+          // Bounce back cleanly along the rail without overlapping the ice block / other blocker
+          blk.dir = -step.dir;
+          const rev = getNextBlockerIndex(blk.path.length, blk.index, blk.dir);
+          const revPt = blk.path[rev.index];
+          blk.nextX = revPt.x;
+          blk.nextY = revPt.y;
+          out.bouncedIds.push(blk.id);
+        } else {
+          blk.index = step.index;
+          blk.dir = step.dir;
+          blk.x = target.x;
+          blk.y = target.y;
+          const upcoming = getNextBlockerIndex(blk.path.length, blk.index, blk.dir);
+          blk.nextX = blk.path[upcoming.index].x;
+          blk.nextY = blk.path[upcoming.index].y;
+
+          if (blk.x === state.player.x && blk.y === state.player.y) {
+            // Only fail if player has started moving (grace before first move on load)
+            if (state.timerActive || state.steps > 0) {
+              state.failed = 'hit';
+              state.lastEvent = { type: 'hit', blockerId: blk.id };
+              out.hit = true;
+              return out;
+            }
+          }
+        }
+      }
+      blk.progress = Math.max(0, Math.min(1, blk.timer / blk.interval));
+    }
+
+    return out;
   }
 
   function getPrimaryDeadlock(state) {
@@ -429,7 +573,10 @@
     const tx = nx + dx;
     const ty = ny + dy;
     const tk = key(tx, ty);
-    const blocked = !level.floors.has(tk) || state.boxes.some((b) => b.x === tx && b.y === ty);
+    const blocked =
+      !level.floors.has(tk) ||
+      state.boxes.some((b) => b.x === tx && b.y === ty) ||
+      hasBlockerAt(state, tx, ty);
     if (blocked) {
       return { boxId: box.id, toX: tx, toY: ty, blocked: true, landsOnGoal: false, wouldDeadlock: false, deadlockReason: null };
     }
@@ -461,9 +608,11 @@
     tryMove,
     undo,
     reset,
+    stepTime,
     detectDeadlocks,
     getPrimaryDeadlock,
     getOpenPushDirections,
     previewPush,
+    hasBlockerAt,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
