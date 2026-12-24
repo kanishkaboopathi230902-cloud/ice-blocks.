@@ -274,9 +274,10 @@ def solve_and_audit(level):
             def is_win(bt):
                 return set(bt) == goals
 
+        p_weight = 2.5 if len(start_bt) >= 3 else 1.0
         start_st = (start_player, start_bt, 0)
         best_p = {start_st: 0}
-        pq_p = [(h_fn(start_bt), 0, 0, start_player, start_bt, 0)]
+        pq_p = [(p_weight * h_fn(start_bt), 0, 0, start_player, start_bt, 0)]
         sol_p = None
         while pq_p and len(best_p) <= 600000:
             _, steps, pushes, p, bt, ph = heapq.heappop(pq_p)
@@ -309,14 +310,14 @@ def solve_and_audit(level):
                     ns = steps + 1
                     if ns < best_p.get(st, 10**9):
                         best_p[st] = ns
-                        heapq.heappush(pq_p, (ns + h_fn(nbt), ns, pushes + 1, np, nbt, nph))
+                        heapq.heappush(pq_p, (ns + p_weight * h_fn(nbt), ns, pushes + 1, np, nbt, nph))
                 else:
                     nph = (1 - ph) if np in switches else ph
                     st = (np, bt, nph)
                     ns = steps + 1
                     if ns < best_p.get(st, 10**9):
                         best_p[st] = ns
-                        heapq.heappush(pq_p, (ns + h_fn(bt), ns, pushes, np, bt, nph))
+                        heapq.heappush(pq_p, (ns + p_weight * h_fn(bt), ns, pushes, np, bt, nph))
         if sol_p is None:
             print("  ERROR: SWITCH/BARRIER LEVEL UNSOLVABLE!")
             return False
