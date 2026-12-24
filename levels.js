@@ -695,6 +695,30 @@
     {
       id: 27,
       tier: 'training',
+      shortTitle: 'Glacier Maze',
+      title: 'Glacier Maze',
+      lesson: 'Stationary pillars, narrow doorways, and three ice blocks — plan the order carefully so the center stays clear.',
+      stuckTip: 'Place the farthest pedestal first and use the bottom corridor to circle around blocks instead of pinning them.',
+      grid: [
+        '############',
+        '#...#..#...#',
+        '#.B.#..#..G#',
+        '#..B..B...G#',
+        '#P..#..#..G#',
+        '#...#..#...#',
+        '#..........#',
+        '############',
+      ],
+      guides: [],
+      calloutCells: [
+        { x: 1, y: 1, label: 'Corner trap' },
+        { x: 10, y: 1, label: 'Corner trap' },
+        { x: 1, y: 5, label: 'Corner trap' },
+      ],
+    },
+    {
+      id: 28,
+      tier: 'training',
       shortTitle: 'Sanctuary',
       title: 'Quiet Sanctuary',
       lesson: 'Bring all three ice blocks home at your own pace. Watch corners, bare walls, and pairs.',
@@ -712,7 +736,7 @@
       calloutCells: [],
     },
     {
-      id: 28,
+      id: 29,
       tier: 'timed',
       shortTitle: 'Beat Clock',
       title: 'Beat the Clock',
@@ -737,7 +761,7 @@
       ],
     },
     {
-      id: 29,
+      id: 30,
       tier: 'timed',
       shortTitle: 'Cold Sprint',
       title: 'Cold Sprint',
@@ -761,7 +785,7 @@
       ],
     },
     {
-      id: 30,
+      id: 31,
       tier: 'escalation',
       shortTitle: 'Patrol Gate',
       title: 'Patrol Gate',
@@ -799,7 +823,7 @@
       ],
     },
     {
-      id: 31,
+      id: 32,
       tier: 'escalation',
       shortTitle: 'Twin Rails',
       title: 'Twin Rails',
@@ -849,7 +873,7 @@
       ],
     },
     {
-      id: 32,
+      id: 33,
       tier: 'escalation',
       shortTitle: 'Crossfire',
       title: 'Crossfire',
@@ -905,7 +929,7 @@
       ],
     },
     {
-      id: 33,
+      id: 34,
       tier: 'escalation',
       shortTitle: 'Gauntlet',
       title: 'Glacier Gauntlet',
