@@ -234,6 +234,56 @@
     {
       id: 10,
       tier: 'training',
+      shortTitle: 'Corner Choice',
+      title: 'Corner Choice',
+      lesson: 'Interior stone corners lock an ice block immediately. Check the safe pushing direction before committing each block.',
+      stuckTip: 'A coral ! preview warns that a push lands in a dead corner. Use blue or green previews to stay safe.',
+      grid: [
+        '##########',
+        '#.#....#.#',
+        '#..B..G..#',
+        '#.#.P.#..#',
+        '#..B...G.#',
+        '#.#....#.#',
+        '##########',
+      ],
+      guides: [
+        { from: [3, 2], to: [6, 2], label: 'Safe right' },
+      ],
+      calloutCells: [
+        { x: 1, y: 1, label: 'Corner trap' },
+        { x: 8, y: 1, label: 'Corner trap' },
+        { x: 1, y: 5, label: 'Corner trap' },
+        { x: 8, y: 5, label: 'Corner trap' },
+      ],
+    },
+    {
+      id: 11,
+      tier: 'training',
+      shortTitle: 'L-Bends',
+      title: 'L-Bends',
+      lesson: 'Stone L-brackets create tempting wrong corners at every turn. Read which direction stays open before you push.',
+      stuckTip: 'Never push toward an inner stone corner unless a pedestal sits right there.',
+      grid: [
+        '###########',
+        '#..#...#..#',
+        '#.B..#...G#',
+        '#...P.....#',
+        '#..B.#...G#',
+        '#..#...#..#',
+        '###########',
+      ],
+      guides: [],
+      calloutCells: [
+        { x: 1, y: 1, label: 'Corner trap' },
+        { x: 4, y: 1, label: 'Corner trap' },
+        { x: 6, y: 1, label: 'Corner trap' },
+        { x: 9, y: 1, label: 'Corner trap' },
+      ],
+    },
+    {
+      id: 12,
+      tier: 'training',
       shortTitle: 'First Push',
       title: 'First Push',
       lesson: 'Push ice blocks onto the glowing pedestals. You cannot pull — avoid corners and dead walls.',
@@ -258,7 +308,7 @@
       ],
     },
     {
-      id: 11,
+      id: 13,
       tier: 'training',
       shortTitle: 'Wall Pin',
       title: 'Wall Pin',
@@ -279,7 +329,7 @@
       ],
     },
     {
-      id: 12,
+      id: 14,
       tier: 'training',
       shortTitle: 'Walk Around',
       title: 'Walk Around',
@@ -301,7 +351,7 @@
       ],
     },
     {
-      id: 13,
+      id: 15,
       tier: 'training',
       shortTitle: 'Ice Pair',
       title: 'Ice Pair',
@@ -322,7 +372,7 @@
       ],
     },
     {
-      id: 14,
+      id: 16,
       tier: 'training',
       shortTitle: 'Sanctuary',
       title: 'Quiet Sanctuary',
@@ -341,7 +391,7 @@
       calloutCells: [],
     },
     {
-      id: 15,
+      id: 17,
       tier: 'escalation',
       shortTitle: 'Patrol Gate',
       title: 'Patrol Gate',
@@ -379,7 +429,7 @@
       ],
     },
     {
-      id: 16,
+      id: 18,
       tier: 'escalation',
       shortTitle: 'Twin Rails',
       title: 'Twin Rails',
@@ -429,7 +479,7 @@
       ],
     },
     {
-      id: 17,
+      id: 19,
       tier: 'escalation',
       shortTitle: 'Crossfire',
       title: 'Crossfire',
@@ -485,7 +535,7 @@
       ],
     },
     {
-      id: 18,
+      id: 20,
       tier: 'escalation',
       shortTitle: 'Gauntlet',
       title: 'Glacier Gauntlet',

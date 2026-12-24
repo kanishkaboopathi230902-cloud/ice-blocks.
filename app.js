@@ -1002,15 +1002,48 @@
         ctx.textBaseline = 'middle';
         ctx.fillText('!', cx, cy + 0.5);
       } else if (preview.landsOnGoal) {
-        ctx.strokeStyle = `rgba(42, 204, 152, ${0.65 + pulse * 0.3})`;
-        ctx.lineWidth = 2.4;
+        ctx.fillStyle = `rgba(54, 212, 160, ${0.12 + pulse * 0.1})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(38, 198, 146, ${0.72 + pulse * 0.25})`;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Crisp emerald checkmark hint
+        const cx = tx + t / 2;
+        const cy = ty + t / 2;
+        ctx.strokeStyle = 'rgba(12, 128, 92, 0.9)';
+        ctx.lineWidth = Math.max(2, t * 0.045);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - t * 0.1, cy + t * 0.01);
+        ctx.lineTo(cx - t * 0.025, cy + t * 0.085);
+        ctx.lineTo(cx + t * 0.11, cy - t * 0.075);
         ctx.stroke();
       } else if (app.showDangerZones) {
+        ctx.fillStyle = 'rgba(56, 162, 214, 0.08)';
+        ctx.fill();
         ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = 'rgba(38, 134, 184, 0.5)';
-        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = 'rgba(30, 128, 180, 0.58)';
+        ctx.lineWidth = 1.9;
         ctx.stroke();
         ctx.setLineDash([]);
+
+        // Safe-direction arrow pointing in push direction
+        const cx = tx + t / 2;
+        const cy = ty + t / 2;
+        const sz = t * 0.11;
+        ctx.strokeStyle = 'rgba(20, 118, 168, 0.72)';
+        ctx.lineWidth = Math.max(2, t * 0.04);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - d.dx * sz * 0.7, cy - d.dy * sz * 0.7);
+        ctx.lineTo(cx + d.dx * sz * 0.7, cy + d.dy * sz * 0.7);
+        ctx.moveTo(cx + d.dx * sz * 0.1 - d.dy * sz * 0.65, cy + d.dy * sz * 0.1 + d.dx * sz * 0.65);
+        ctx.lineTo(cx + d.dx * sz * 0.7, cy + d.dy * sz * 0.7);
+        ctx.lineTo(cx + d.dx * sz * 0.1 + d.dy * sz * 0.65, cy + d.dy * sz * 0.1 - d.dx * sz * 0.65);
+        ctx.stroke();
       }
       ctx.restore();
     }
