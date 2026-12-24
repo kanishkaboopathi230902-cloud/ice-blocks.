@@ -183,6 +183,16 @@ body {
   border-color: rgba(154, 232, 255, 0.82);
 }
 
+.level-btn.is-timed {
+  border-color: rgba(255, 214, 112, 0.34);
+}
+
+.level-btn.is-timed.active {
+  background: rgba(255, 200, 88, 0.18);
+  border-color: rgba(255, 218, 122, 0.8);
+  box-shadow: 0 0 0 1px rgba(255, 218, 122, 0.18) inset;
+}
+
 .level-btn.is-escalation {
   border-color: rgba(247, 179, 91, 0.28);
 }
@@ -293,6 +303,11 @@ body {
 .room-pill.is-gates {
   background: linear-gradient(135deg, #c2f0ff, #5cbbe8);
   color: #062133;
+}
+
+.room-pill.is-timed {
+  background: linear-gradient(135deg, #fff0b8, #f5b947);
+  color: #2c1e04;
 }
 
 .room-pill.is-escalation {

@@ -114,6 +114,7 @@
       const isVert = lvl.tier === 'vertical';
       const isTight = lvl.tier === 'tight';
       const isGates = lvl.tier === 'gates';
+      const isTimed = lvl.tier === 'timed';
       btn.className =
         'level-btn' +
         (isEsc ? ' is-escalation' : '') +
@@ -121,6 +122,7 @@
         (isVert ? ' is-vertical' : '') +
         (isTight ? ' is-tight' : '') +
         (isGates ? ' is-gates' : '') +
+        (isTimed ? ' is-timed' : '') +
         (idx === app.levelIndex ? ' active' : '');
       btn.dataset.index = String(idx);
       const num = String(lvl.id).padStart(2, '0');
@@ -162,11 +164,13 @@
     const isHoriz = lvlDef.tier === 'horizontal';
     const isVert = lvlDef.tier === 'vertical';
     const isGates = lvlDef.tier === 'gates';
+    const isTimed = lvlDef.tier === 'timed';
     dom.roomPill.textContent = String(lvlDef.id).padStart(2, '0');
     dom.roomPill.classList.toggle('is-escalation', isEsc);
     dom.roomPill.classList.toggle('is-horizontal', isHoriz);
     dom.roomPill.classList.toggle('is-vertical', isVert);
     dom.roomPill.classList.toggle('is-gates', isGates);
+    dom.roomPill.classList.toggle('is-timed', isTimed);
     dom.roomTitle.textContent = lvlDef.title;
     dom.roomLesson.textContent = lvlDef.lesson;
     dom.legendZones.hidden = !app.state.level.hasZones;
@@ -453,9 +457,12 @@
       dom.statusText.textContent = `${left} ice block${left === 1 ? '' : 's'} remaining. Watch corners and bare walls.`;
     } else if (app.state.timeLimit !== null) {
       dom.statusBadge.textContent = app.state.timerActive ? 'Timed' : 'Ready';
+      const prepHint = app.state.blockers.length > 0
+        ? 'Watch the patrol rails.'
+        : 'Plan safe lanes before pushing.';
       dom.statusText.textContent = app.state.timerActive
         ? app.state.level.def.stuckTip
-        : `Clock (${app.state.timeLimit}s) starts on your first move. Watch the patrol rails.`;
+        : `Clock (${app.state.timeLimit}s) starts on your first move. ${prepHint}`;
     } else {
       dom.statusBadge.textContent = 'No Timer';
       dom.statusText.textContent = app.state.level.def.stuckTip;
