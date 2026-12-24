@@ -1266,6 +1266,71 @@
         { x: 11, y: 5, label: 'Corner trap' },
       ],
     },
+    {
+      id: 44,
+      tier: 'gates',
+      shortTitle: 'Chain Gate',
+      title: 'Chain Gate',
+      lesson: 'Push order determines whether both lanes stay open. Place one block, flip the diamond switch, then thread the next.',
+      stuckTip: 'If you push a block too early into the wrong bay, you seal off your own path to the switch.',
+      grid: [
+        '#############',
+        '#...#...#...#',
+        '#.B.#.....G.#',
+        '#P.B..#...G.#',
+        '#.B.#.....G.#',
+        '#...#...#...#',
+        '#...........#',
+        '#############',
+      ],
+      switches: [
+        { x: 5, y: 6 },
+      ],
+      barriers: [
+        { x: 7, y: 2, phase: 0 },
+        { x: 7, y: 4, phase: 1 },
+      ],
+      guides: [],
+      calloutCells: [
+        { x: 1, y: 1, label: 'Corner trap' },
+        { x: 11, y: 1, label: 'Corner trap' },
+      ],
+    },
+    {
+      id: 45,
+      tier: 'gates',
+      shortTitle: 'Keystone',
+      title: 'Keystone',
+      lesson: 'A connected three-step sequence: route Circle, Diamond, and Triangle through shifting barriers into exact vaults.',
+      stuckTip: 'Plan the full order before pushing — clearing the outer bay first keeps the switch and center exit open.',
+      grid: [
+        '#############',
+        '#...#...#...#',
+        '#.B.#.....G.#',
+        '#P.B......G.#',
+        '#.B.#.....G.#',
+        '#...#...#...#',
+        '#...........#',
+        '#############',
+      ],
+      zones: {
+        cyan: { box: [2, 2], goal: [10, 4] },
+        amber: { box: [3, 3], goal: [10, 3] },
+        violet: { box: [2, 4], goal: [10, 2] },
+      },
+      switches: [
+        { x: 6, y: 3 },
+      ],
+      barriers: [
+        { x: 8, y: 2, phase: 0 },
+        { x: 8, y: 4, phase: 1 },
+      ],
+      guides: [],
+      calloutCells: [
+        { x: 11, y: 1, label: 'Corner trap' },
+        { x: 11, y: 5, label: 'Corner trap' },
+      ],
+    },
   ];
 
   root.TRAINING_LEVELS = TRAINING_LEVELS;
