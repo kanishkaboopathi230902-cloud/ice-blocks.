@@ -165,6 +165,19 @@
       deadReasons.set(dk, (up || down) && (left || right) ? 'corner' : 'dead_wall');
     }
 
+    const restrictedSquares = new Set();
+    for (const fk of floors) {
+      if (deadSquares.has(fk) || goals.has(fk)) continue;
+      const { x, y } = parseKey(fk);
+      let openNeighbors = 0;
+      for (const { dx, dy } of DIRS) {
+        if (floors.has(key(x + dx, y + dy))) openNeighbors++;
+      }
+      if (openNeighbors <= 2) {
+        restrictedSquares.add(fk);
+      }
+    }
+
     return {
       def: levelDef,
       pushAxis,
@@ -178,6 +191,7 @@
       goals,
       deadSquares,
       deadSquaresByZone,
+      restrictedSquares,
       deadReasons,
       initialPlayer: player,
       initialBoxes: boxes,

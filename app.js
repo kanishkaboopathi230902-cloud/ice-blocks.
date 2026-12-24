@@ -607,6 +607,30 @@
     }
   }
 
+  function drawRestrictedBrackets(x, y, t) {
+    // Subtle corner brackets marking safe-but-tight 1-tile corridors & restricted pockets
+    const pad = Math.max(4, t * 0.11);
+    const len = Math.max(5, t * 0.14);
+    ctx.save();
+    ctx.fillStyle = 'rgba(42, 98, 134, 0.07)';
+    roundedRectPath(x + 3, y + 3, t - 6, t - 6, Math.max(4, t * 0.1));
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(38, 108, 148, 0.34)';
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    // top-left
+    ctx.moveTo(x + pad, y + pad + len); ctx.lineTo(x + pad, y + pad); ctx.lineTo(x + pad + len, y + pad);
+    // top-right
+    ctx.moveTo(x + t - pad - len, y + pad); ctx.lineTo(x + t - pad, y + pad); ctx.lineTo(x + t - pad, y + pad + len);
+    // bottom-left
+    ctx.moveTo(x + pad, y + t - pad - len); ctx.lineTo(x + pad, y + t - pad); ctx.lineTo(x + pad + len, y + t - pad);
+    // bottom-right
+    ctx.moveTo(x + t - pad - len, y + t - pad); ctx.lineTo(x + t - pad, y + t - pad); ctx.lineTo(x + t - pad, y + t - pad - len);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   const ZONE_PALETTE = {
     cyan: {
       shape: 'circle',
@@ -1501,6 +1525,8 @@
           drawFloorTile(px, py, t, x, y);
           if (level.deadSquares.has(k)) {
             drawDangerHatch(px, py, t, level.deadReasons.get(k), app.showDangerZones);
+          } else if (app.showDangerZones && level.restrictedSquares && level.restrictedSquares.has(k)) {
+            drawRestrictedBrackets(px, py, t);
           }
           if (level.goals.has(k)) {
             const boxOn = app.state.boxes.find((b) => b.x === x && b.y === y);

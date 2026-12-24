@@ -403,6 +403,28 @@
     },
     {
       id: 17,
+      tier: 'tight',
+      shortTitle: 'Pocket Lock',
+      title: 'Pocket Lock',
+      lesson: 'Almost no spare tiles remain. Before pushing into a restricted slot, confirm you can still reach behind the block.',
+      stuckTip: 'One-tile-wide slots commit a block to a single line. Plan your turnaround tile before pushing in.',
+      grid: [
+        '########',
+        '#..#..G#',
+        '#.B..B.#',
+        '#..P#..#',
+        '#..#.G.#',
+        '########',
+      ],
+      guides: [],
+      calloutCells: [
+        { x: 1, y: 1, label: 'Corner trap' },
+        { x: 1, y: 4, label: 'Corner trap' },
+        { x: 6, y: 4, label: 'Corner trap' },
+      ],
+    },
+    {
+      id: 18,
       tier: 'gates',
       shortTitle: 'Shifting Gate',
       title: 'Shifting Gate',
@@ -439,7 +461,7 @@
       ],
     },
     {
-      id: 18,
+      id: 19,
       tier: 'gates',
       shortTitle: 'Dual Gates',
       title: 'Dual Gates',
@@ -488,7 +510,7 @@
       calloutCells: [],
     },
     {
-      id: 19,
+      id: 20,
       tier: 'training',
       shortTitle: 'First Push',
       title: 'First Push',
@@ -514,7 +536,7 @@
       ],
     },
     {
-      id: 20,
+      id: 21,
       tier: 'training',
       shortTitle: 'Wall Pin',
       title: 'Wall Pin',
@@ -535,7 +557,7 @@
       ],
     },
     {
-      id: 21,
+      id: 22,
       tier: 'training',
       shortTitle: 'Walk Around',
       title: 'Walk Around',
@@ -557,7 +579,7 @@
       ],
     },
     {
-      id: 22,
+      id: 23,
       tier: 'training',
       shortTitle: 'Ice Pair',
       title: 'Ice Pair',
@@ -578,7 +600,7 @@
       ],
     },
     {
-      id: 23,
+      id: 24,
       tier: 'training',
       shortTitle: 'Sanctuary',
       title: 'Quiet Sanctuary',
@@ -597,7 +619,7 @@
       calloutCells: [],
     },
     {
-      id: 24,
+      id: 25,
       tier: 'escalation',
       shortTitle: 'Patrol Gate',
       title: 'Patrol Gate',
@@ -635,7 +657,7 @@
       ],
     },
     {
-      id: 25,
+      id: 26,
       tier: 'escalation',
       shortTitle: 'Twin Rails',
       title: 'Twin Rails',
@@ -685,7 +707,7 @@
       ],
     },
     {
-      id: 26,
+      id: 27,
       tier: 'escalation',
       shortTitle: 'Crossfire',
       title: 'Crossfire',
@@ -741,7 +763,7 @@
       ],
     },
     {
-      id: 27,
+      id: 28,
       tier: 'escalation',
       shortTitle: 'Gauntlet',
       title: 'Glacier Gauntlet',
